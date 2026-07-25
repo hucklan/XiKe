@@ -1,0 +1,56 @@
+import request from '../utils/request'
+
+// ---- 文档管理 ----
+export function uploadDocument(formData) {
+  return request({ url: '/document/upload', method: 'post', data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' } })
+}
+export function getDocumentList() {
+  return request({ url: '/document/list', method: 'get' })
+}
+export function deleteDocument(docId) {
+  return request({ url: `/document/${docId}`, method: 'delete' })
+}
+
+// ---- 提取与导出 ----
+export function batchExtract(docIds, targetFields) {
+  return request({ url: '/extract/batch', method: 'post', data: { docIds, targetFields } })
+}
+export function exportExcel(dataList, fields) {
+  return request({ url: '/extract/export', method: 'post', data: { dataList, fields }, responseType: 'blob' })
+}
+
+// ---- 认证 ----
+export function login(data) {
+  return request({ url: '/auth/login', method: 'post', data })
+}
+export function register(data) {
+  return request({ url: '/auth/register', method: 'post', data })
+}
+export function getUserInfo() {
+  return request({ url: '/auth/me', method: 'get' })
+}
+
+// ---- 验证码 ----
+export function getCaptcha() {
+  return request({ url: '/auth/captcha', method: 'get' })
+}
+export function sendVerificationCode(data) {
+  return request({ url: '/auth/send-code', method: 'post', data })
+}
+export function verifyCode(data) {
+  return request({ url: '/auth/verify-code', method: 'post', data })
+}
+
+// ---- 订阅 ----
+export function getPlans() {
+  return request({ url: '/subscription/plans', method: 'get' })
+}
+export function purchasePlan(planId) {
+  return request({ url: '/subscription/purchase', method: 'post', data: { planId } })
+}
+
+// ---- 反馈 ----
+export function submitFeedback(data) {
+  return request({ url: '/feedback', method: 'post', data })
+}
