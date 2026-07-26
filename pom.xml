@@ -19,11 +19,22 @@
     </properties>
 
     <dependencies>
-        <!-- EasyExcel -->
+        <!-- EasyExcel：排除旧版 xmlbeans schemas，对齐 Tika 的 POI 5.x -->
         <dependency>
             <groupId>com.alibaba</groupId>
             <artifactId>easyexcel</artifactId>
             <version>3.3.2</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.poi</groupId>
+                    <artifactId>poi-ooxml-schemas</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.3.0</version>
         </dependency>
 
         <!-- Apache Tika：全套解析器（不加任何 exclude，让 Maven 自然解析） -->

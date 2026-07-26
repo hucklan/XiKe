@@ -77,12 +77,15 @@ public class DocumentExtractionController {
                     .head(headList)
                     .sheet("提取结果")
                     .doWrite(rows);
-        } catch (IOException e) {
-            // 如果响应已被提交，不再抛异常（避免 Broken pipe 污染日志）
+        } catch (Exception e) {
             if (!response.isCommitted()) {
                 response.setStatus(500);
+                response.setContentType("application/json;charset=UTF-8");
+                try {
+                    response.getWriter().write("{\"code\":500,\"message\":\"Excel 导出失败: " +
+                            (e.getMessage() != null ? e.getMessage().replace("\"", "'") : "未知错误") + "\"}");
+                } catch (IOException ignored) {}
             }
-            throw new RuntimeException("Excel 导出失败: " + e.getMessage(), e);
         }
     }
 }
