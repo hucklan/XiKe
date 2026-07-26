@@ -16,7 +16,7 @@
       >
         <div class="plan-name">{{ plan.name }}</div>
         <div class="plan-price">
-          <span class="plan-currency">¥</span>{{ plan.price }}
+          <span class="plan-currency">¥</span>{{ Number(plan.price).toFixed(2) }}
         </div>
         <div class="plan-features">
           <div class="plan-feature">
@@ -26,7 +26,7 @@
             <span class="feat-val">{{ plan.validityDays }}</span> 天有效
           </div>
           <div class="plan-feature">
-            无限制上传
+            无限上传
           </div>
         </div>
         <el-button

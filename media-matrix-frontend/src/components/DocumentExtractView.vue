@@ -2,7 +2,7 @@
   <div class="workspace">
 
     <!-- 1. 上传区 -->
-    <section class="section upload-section">
+    <section class="section upload-section" v-if="canGuestUpload">
       <el-upload
         drag
         action=""
@@ -18,6 +18,9 @@
         </div>
       </el-upload>
       <p class="upload-status" v-if="uploading">{{ uploading }} 正在解析…</p>
+    </section>
+    <section class="section" v-else-if="!isLoggedIn()" style="text-align:center;color:var(--text-muted);font-size:13px;">
+      游客模式仅限上传 1 个文档。<el-button link type="primary" @click="$emit('needLogin')">注册登录</el-button>解锁无限上传
     </section>
 
     <!-- 2. 已上传文档列表 -->
@@ -140,6 +143,10 @@ import {
 } from '../api/kb'
 import { isGuestExtracted, markGuestExtracted, isLoggedIn } from '../utils/request'
 
+const GUEST_UPLOAD_KEY = 'media_matrix_guest_uploaded'
+const isGuestUploaded = () => !!localStorage.getItem(GUEST_UPLOAD_KEY)
+const markGuestUploaded = () => localStorage.setItem(GUEST_UPLOAD_KEY, '1')
+
 const props = defineProps({ user: Object })
 const emit = defineEmits(['needLogin', 'quotaChanged'])
 
@@ -167,12 +174,18 @@ const fetchDocList = async () => {
   catch (e) { console.error(e) }
 }
 
+const canGuestUpload = computed(() => isLoggedIn() || !isGuestUploaded())
+
 const customUpload = async (options) => {
+  if (!isLoggedIn() && isGuestUploaded()) {
+    ElMessage.warning('游客模式仅限上传 1 个文档，请注册登录后继续')
+    emit('needLogin'); return
+  }
   const fd = new FormData(); fd.append('file', options.file)
   uploading.value = options.file.name
   try {
     const r = await uploadDocument(fd)
-    if (r.code === 200) { ElMessage.success('文档解析成功'); await fetchDocList() }
+    if (r.code === 200) { ElMessage.success('文档解析成功'); await fetchDocList(); if (!isLoggedIn()) markGuestUploaded() }
   } catch (e) { /* handled */ }
   finally { uploading.value = '' }
 }
@@ -181,8 +194,12 @@ const customUpload = async (options) => {
 const selectedDocIds = ref([])
 const toggleDoc = (id) => {
   const i = selectedDocIds.value.indexOf(id)
-  if (i >= 0) selectedDocIds.value.splice(i, 1)
-  else selectedDocIds.value.push(id)
+  if (i >= 0) { selectedDocIds.value.splice(i, 1); return }
+  if (!isLoggedIn() && selectedDocIds.value.length >= 1) {
+    ElMessage.warning('游客模式每次只能选择 1 个文档进行提取')
+    return
+  }
+  selectedDocIds.value.push(id)
 }
 
 const handleDeleteDoc = async (docId) => {

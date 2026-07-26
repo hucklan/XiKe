@@ -28,8 +28,8 @@
             </el-dropdown>
           </template>
           <template v-else>
-            <el-button size="small" @click="showLogin = true; showLoginTab = true">登录</el-button>
-            <el-button size="small" type="primary" @click="showLogin = true; showLoginTab = false">注册</el-button>
+            <el-button size="small" @click="loginDialog?.show('login')">登录</el-button>
+            <el-button size="small" type="primary" @click="loginDialog?.show('register')">注册</el-button>
           </template>
         </div>
       </div>
@@ -54,8 +54,7 @@
     </footer>
 
     <!-- 登录弹窗 -->
-    <LoginDialog v-model:visible="showLogin" :initial-tab="showLoginTab ? 'login' : 'register'"
-      @success="onLoginSuccess" />
+    <LoginDialog ref="loginDialog" @success="onLoginSuccess" />
 
     <!-- 套餐弹窗 -->
     <PricingDialog v-model:visible="showPricing" :user="user" @purchased="onPurchased" @require-login="onNeedLogin" />
@@ -75,9 +74,8 @@ import LoginDialog from './components/LoginDialog.vue'
 import PricingDialog from './components/PricingDialog.vue'
 import FeedbackDialog from './components/FeedbackDialog.vue'
 
+const loginDialog = ref(null)
 const user = ref(null)
-const showLogin = ref(false)
-const showLoginTab = ref(true)
 const showPricing = ref(false)
 const showFeedback = ref(false)
 
@@ -90,8 +88,6 @@ const refreshUser = async () => {
 }
 
 const onLoginSuccess = (data) => {
-  showLogin.value = false
-  // 登录/注册接口直接返回用户数据，无需二次请求
   user.value = { userId: data.userId, username: data.username, quota: data.quota ?? 0 }
 }
 const onPurchased = async () => { await refreshUser() }
@@ -99,19 +95,17 @@ const onPurchased = async () => { await refreshUser() }
 const handleLogout = () => {
   clearToken()
   user.value = null
-  showLoginTab.value = true
 }
 
 const onNeedLogin = () => {
-  showLoginTab.value = true
-  showLogin.value = true
+  loginDialog.value?.show('login')
 }
 
 // 全局注册：401/402 时自动弹出登录框
 setLoginRequiredHandler(() => {
   user.value = null
   clearToken()
-  showLogin.value = true
+  loginDialog.value?.show('login')
 })
 
 onMounted(() => { if (getToken()) refreshUser() })
