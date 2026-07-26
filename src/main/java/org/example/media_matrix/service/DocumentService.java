@@ -1,5 +1,6 @@
 package org.example.media_matrix.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.Tika;
 import org.example.media_matrix.entity.*;
 import org.example.media_matrix.mapper.*;
@@ -12,6 +13,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
+@Slf4j
 public class DocumentService {
 
     @Autowired
@@ -49,9 +51,11 @@ public class DocumentService {
         try (InputStream inputStream = file.getInputStream()) {
             extractedText = tika.parseToString(inputStream);
         } catch (Exception e) {
+            log.error("Tika 解析文件失败: {}", fileName, e);
             throw new IllegalArgumentException(
-                    "文件解析失败，请确认文件未被密码保护或损坏。支持的文件格式: " +
-                    String.join(", ", ALLOWED_EXTENSIONS));
+                    "文件解析失败（" + e.getClass().getSimpleName() + ": " +
+                    (e.getMessage() != null ? e.getMessage().substring(0, Math.min(100, e.getMessage().length())) : "未知错误") +
+                    "）。请确认文件未被密码保护或损坏。");
         }
 
         if (extractedText == null || extractedText.trim().isEmpty()) {

@@ -23,6 +23,19 @@
             <groupId>com.alibaba</groupId>
             <artifactId>easyexcel</artifactId>
             <version>3.3.2</version>
+        </dependency>
+
+        <!-- Apache Tika 核心 -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>3.2.2</version>
+        </dependency>
+        <!-- Apache Tika 标准解析器包（含 PDF/Office/Text 全套，版本对齐） -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parsers-standard-package</artifactId>
+            <version>3.2.2</version>
             <exclusions>
                 <exclusion>
                     <groupId>org.apache.poi</groupId>
@@ -30,40 +43,12 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- 对齐 POI 版本：EasyExcel 和 Tika 共用同一版本 -->
+
+        <!-- 对齐 POI：EasyExcel 3.3.2 和 Tika 3.2.2 共用 -->
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
             <version>5.4.0</version>
-        </dependency>
-        <!-- 显式 commons-compress：避免 Tika Archive 检测失败 -->
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-compress</artifactId>
-            <version>1.27.1</version>
-        </dependency>
-        <!-- Apache Tika 核心与标准解析器 -->
-        <dependency>
-            <groupId>org.apache.tika</groupId>
-            <artifactId>tika-core</artifactId>
-            <version>3.2.2</version>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.tika</groupId>
-            <artifactId>tika-parser-pdf-module</artifactId>
-            <version>3.2.2</version>
-        </dependency>
-        <!-- Microsoft Office 解析器：Word (.doc/.docx)、Excel (.xls/.xlsx)、PPT (.ppt/.pptx) -->
-        <dependency>
-            <groupId>org.apache.tika</groupId>
-            <artifactId>tika-parser-microsoft-module</artifactId>
-            <version>3.2.2</version>
-        </dependency>
-        <!-- 纯文本格式解析器：TXT、CSV、RTF、HTML、Markdown 等 -->
-        <dependency>
-            <groupId>org.apache.tika</groupId>
-            <artifactId>tika-parser-text-module</artifactId>
-            <version>3.2.2</version>
         </dependency>
         <!-- 1. Web 核心 -->
         <dependency>
