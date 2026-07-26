@@ -13,7 +13,7 @@ RUN mvn package -DskipTests -q
 
 # ---- Stage 2: 运行 ----
 FROM eclipse-temurin:25-jre-alpine
-RUN apk add --no-cache curl
+RUN apk update && apk add --no-cache curl && rm -rf /var/cache/apk/*
 WORKDIR /app
 COPY --from=builder /build/target/app.jar app.jar
 RUN test -f /app/app.jar || (echo "JAR MISSING!" && ls -la /app/ && exit 1)
