@@ -68,7 +68,7 @@
 import { ref, onMounted } from 'vue'
 import { Present, ArrowDown } from '@element-plus/icons-vue'
 import { getUserInfo } from './api/kb'
-import { getToken, setToken, clearToken, setLoginRequiredHandler, isLoggedIn } from './utils/request'
+import { getToken, setToken, clearToken, setLoginRequiredHandler, isLoggedIn, clearGuestData } from './utils/request'
 import DocumentExtractView from './components/DocumentExtractView.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import PricingDialog from './components/PricingDialog.vue'
@@ -94,6 +94,7 @@ const onPurchased = async () => { await refreshUser() }
 
 const handleLogout = () => {
   clearToken()
+  clearGuestData()
   user.value = null
 }
 

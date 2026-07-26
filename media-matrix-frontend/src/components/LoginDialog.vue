@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" width="420px" :close-on-click-modal="false" center @closed="reset">
+  <el-dialog v-model="visible" width="420px" :close-on-click-modal="false" center @closed="reset" @keydown.esc="visible=false">
     <template #header>
       <div style="text-align:center;font-size:18px;font-weight:700;">
         <template v-if="isLogin">登录 析客</template>
@@ -12,10 +12,10 @@
     <template v-if="isLogin">
       <el-form label-position="top" @keyup.enter="doLogin">
         <el-form-item label="用户名">
-          <el-input v-model="form.username" placeholder="请输入用户名" size="large" />
+          <el-input v-model="form.username" placeholder="请输入用户名" size="large" :disabled="loading" />
         </el-form-item>
         <el-form-item label="密码">
-          <el-input v-model="form.password" type="password" placeholder="请输入密码" size="large" show-password />
+          <el-input v-model="form.password" type="password" placeholder="请输入密码" size="large" show-password :disabled="loading" @keyup.enter="doLogin" />
         </el-form-item>
         <el-button type="primary" size="large" style="width:100%;" :loading="loading" @click="doLogin">登录</el-button>
       </el-form>
@@ -25,13 +25,15 @@
     <template v-else-if="regStep === 1">
       <el-form label-position="top" @keyup.enter="goStep2">
         <el-form-item label="用户名">
-          <el-input v-model="form.username" placeholder="请输入用户名" size="large" />
+          <el-input v-model="form.username" placeholder="至少2个字符" size="large" />
         </el-form-item>
         <el-form-item label="密码">
-          <el-input v-model="form.password" type="password" placeholder="请输入密码（至少6位）" size="large" show-password />
+          <el-input v-model="form.password" type="password" placeholder="至少6位" size="large" show-password />
+          <span v-if="form.password && form.password.length < 6" style="font-size:11px;color:var(--danger);">密码至少需要 6 位</span>
         </el-form-item>
         <el-form-item label="确认密码">
           <el-input v-model="form.confirmPassword" type="password" placeholder="请再次输入密码" size="large" show-password />
+          <span v-if="form.confirmPassword && form.password !== form.confirmPassword" style="font-size:11px;color:var(--danger);">两次密码不一致</span>
         </el-form-item>
         <el-button type="primary" size="large" style="width:100%;" @click="goStep2">下一步 · 验证邮箱</el-button>
       </el-form>
@@ -41,7 +43,7 @@
     <template v-else>
       <el-form label-position="top">
         <el-form-item label="邮箱">
-          <el-input v-model="form.email" placeholder="请输入邮箱地址" size="large" />
+          <el-input v-model="form.email" placeholder="example@qq.com" size="large" />
         </el-form-item>
         <el-form-item label="图形验证码">
           <div class="captcha-row">
@@ -55,11 +57,11 @@
           <template v-else>发送验证码</template>
         </el-button>
         <el-form-item label="邮箱验证码" style="margin-top:14px;">
-          <el-input v-model="emailCode" placeholder="请输入6位数字验证码" size="large" maxlength="6" />
+          <el-input v-model.trim="emailCode" placeholder="请输入6位数字验证码" size="large" maxlength="6" />
         </el-form-item>
         <div class="step-actions">
           <el-button size="large" @click="regStep = 1">上一步</el-button>
-          <el-button type="primary" size="large" :loading="loading" :disabled="emailCode.length !== 6" @click="doRegister">
+          <el-button type="primary" size="large" :loading="loading" :disabled="emailCode.trim().length !== 6" @click="doRegister">
             完成注册
           </el-button>
         </div>
@@ -94,7 +96,6 @@ const emailCode = ref('')
 const sendCooldown = ref(0)
 let cooldownTimer = null
 
-// 暴露给父组件调用
 function show(mode) {
   isLogin.value = mode === 'login'
   regStep.value = 1
@@ -105,18 +106,14 @@ function show(mode) {
   visible.value = true
   if (mode !== 'login') { nextTick(() => fetchCaptcha()) }
 }
-
 defineExpose({ show })
 
 const fetchCaptcha = async () => {
-  try {
-    const r = await getCaptcha()
-    if (r.code === 200) { captchaTicket.value = r.data.ticketId; captchaImg.value = r.data.imageBase64 }
-  } catch (e) {}
+  try { const r = await getCaptcha(); if (r.code === 200) { captchaTicket.value = r.data.ticketId; captchaImg.value = r.data.imageBase64 } } catch (e) {}
 }
 
 const reset = () => {
-  isLogin.value = true; regStep.value = 1
+  isLogin.value = true; regStep.value = 1; loading.value = false; sending.value = false
   form.value = { username: '', password: '', email: '', confirmPassword: '' }
   captchaAnswer.value = ''; emailCode.value = ''; sendCooldown.value = 0
   if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null }
@@ -133,7 +130,7 @@ const switchMode = () => {
 
 const doLogin = async () => {
   const { username, password } = form.value
-  if (!username || !password) return ElMessage.warning('请填写完整')
+  if (!username || !password) return ElMessage.warning('请填写用户名和密码')
   loading.value = true
   try {
     const res = await login({ username, password })
@@ -143,50 +140,52 @@ const doLogin = async () => {
       visible.value = false
       emit('success', res.data)
     }
-  } catch (e) {} finally { loading.value = false }
+  } catch (e) { /* request.js interceptor already shows error */ } finally { loading.value = false }
 }
 
 const goStep2 = () => {
   const { username, password, confirmPassword } = form.value
-  if (!username || !password) return ElMessage.warning('请填写完整')
-  if (password.length < 6) return ElMessage.warning('密码至少6位')
+  if (!username || !password) return ElMessage.warning('请填写用户名和密码')
+  if (username.length < 2) return ElMessage.warning('用户名至少需要 2 个字符')
+  if (password.length < 6) return ElMessage.warning('密码至少需要 6 位')
   if (password !== confirmPassword) return ElMessage.warning('两次密码不一致')
   regStep.value = 2; fetchCaptcha()
 }
 
 const handleSendCode = async () => {
-  const email = form.value.email
+  const email = form.value.email.trim()
   if (!email) return ElMessage.warning('请输入邮箱')
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return ElMessage.warning('邮箱格式不正确')
-  if (!captchaAnswer.value) return ElMessage.warning('请输入图形验证码')
+  if (!captchaAnswer.value.trim()) return ElMessage.warning('请输入图形验证码')
   sending.value = true
   try {
-    const res = await sendVerificationCode({ email, captchaTicket: captchaTicket.value, captchaAnswer: captchaAnswer.value })
+    const res = await sendVerificationCode({ email, captchaTicket: captchaTicket.value, captchaAnswer: captchaAnswer.value.trim() })
     if (res.code === 200) {
       ElMessage.success('验证码已发送，请查收邮件')
       sendCooldown.value = 60
       cooldownTimer = setInterval(() => { sendCooldown.value--; if (sendCooldown.value <= 0) { clearInterval(cooldownTimer); cooldownTimer = null } }, 1000)
       captchaAnswer.value = ''; fetchCaptcha()
     }
-  } catch (e) {} finally { sending.value = false }
+  } catch (e) { /* request.js interceptor shows error */ } finally { sending.value = false }
 }
 
 const doRegister = async () => {
-  if (emailCode.value.length !== 6) return
+  if (emailCode.value.trim().length !== 6) return
   loading.value = true
   try {
-    const vRes = await verifyCode({ email: form.value.email, code: emailCode.value })
+    const vRes = await verifyCode({ email: form.value.email.trim(), code: emailCode.value.trim() })
     if (vRes.code !== 200) { loading.value = false; return }
   } catch (e) { loading.value = false; return }
+
   try {
-    const rRes = await register({ username: form.value.username, password: form.value.password, email: form.value.email })
+    const rRes = await register({ username: form.value.username, password: form.value.password, email: form.value.email.trim() })
     if (rRes.code === 200) {
       setToken(rRes.data.token)
       ElMessage.success('注册成功')
       visible.value = false
       emit('success', rRes.data)
     }
-  } catch (e) {} finally { loading.value = false }
+  } catch (e) { /* request.js interceptor shows error */ } finally { loading.value = false }
 }
 </script>
 
