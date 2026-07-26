@@ -33,15 +33,21 @@ service.interceptors.request.use(config => {
 // ---- 响应拦截器 ----
 service.interceptors.response.use(
   response => {
-    // 跳过 blob 响应和 Result 包装的成功响应
+    // blob 响应直接透传二进制数据
     if (response.config.responseType === 'blob') return response.data
+
     const body = response.data
-    // 业务错误码（后端 Result.error 返回 HTTP 200 + {code:4xx/5xx, message}）
+    // 后端 Result.error() 返回 HTTP 200 + { code: 4xx/5xx, message }
     if (body && typeof body.code === 'number' && body.code !== 200) {
       const msg = body.message || '请求失败'
-      if (body.code === 401) { clearToken(); if (onLoginRequired) onLoginRequired() }
-      if (body.code === 402) { if (onLoginRequired) onLoginRequired() }
-      ElMessage.error({ message: msg, showClose: true })
+      // 业务错误码**不等于** HTTP 状态码：
+      //   code=401 → 登录时密码错误等，不登出，不弹登录框
+      //   code=402 → 提取次数用完（HTTP 402 也是），提示购买套餐，不弹登录框（用户已登录）
+      if (body.code === 402) {
+        ElMessage.warning({ message: msg || '提取次数已用完，请购买套餐', showClose: true })
+      } else {
+        ElMessage.error({ message: msg, showClose: true })
+      }
       return Promise.reject(new Error(msg))
     }
     return body
@@ -49,25 +55,42 @@ service.interceptors.response.use(
   error => {
     const r = error.response
     if (r) {
-      const ct = r.headers?.['content-type'] || ''
+      // ★ HTTP 层面的状态码才登出/弹登录框
+      const httpStatus = r.status
       let msg = ''
-      if (ct.includes('application/json')) {
-        msg = r.data?.message || r.data || ''
-      } else if (r.data instanceof Blob) {
-        msg = '服务器错误 (' + r.status + ')，请检查后端日志'
+
+      // 尝试从 JSON 响应体提取消息
+      try {
+        if (r.data instanceof Blob) {
+          msg = `服务器错误 (${httpStatus})`
+        } else if (typeof r.data === 'object') {
+          msg = r.data?.message || ''
+        } else {
+          msg = String(r.data || '')
+        }
+      } catch (e) { msg = '' }
+
+      if (httpStatus === 401) {
+        // HTTP 401 才是真正 token 过期
+        clearToken()
+        msg = msg || '登录已过期，请重新登录'
+        ElMessage.warning({ message: msg, showClose: true })
+        if (onLoginRequired) onLoginRequired()
+      } else if (httpStatus === 402) {
+        // HTTP 402 提取次数用完（用户已登录，不弹登录框）
+        msg = msg || '提取次数已用完，请购买套餐'
+        ElMessage.warning({ message: msg, showClose: true })
+      } else if (httpStatus === 429) {
+        ElMessage.warning({ message: msg || '请求过于频繁，请稍后重试', showClose: true })
+      } else if (httpStatus >= 500) {
+        ElMessage.error({ message: msg || `服务器异常 (${httpStatus})`, showClose: true })
       } else {
-        msg = String(r.data || '')
+        ElMessage.error({ message: msg || `请求失败 (${httpStatus})`, showClose: true })
       }
-
-      if (r.status === 401) { clearToken(); msg = msg || '登录过期，请重新登录'; if (onLoginRequired) onLoginRequired() }
-      if (r.status === 402) { msg = msg || '提取次数已用完'; if (onLoginRequired) onLoginRequired() }
-      if (r.status === 429) { msg = msg || '请求过于频繁，请稍后重试' }
-
-      ElMessage.error({ message: msg || `服务器错误 (${r.status})`, showClose: true })
     } else if (error.code === 'ECONNABORTED') {
       ElMessage.warning('请求超时，请检查网络')
     } else {
-      ElMessage.error('网络连接失败，请检查服务是否启动')
+      ElMessage.error('网络连接失败')
     }
     return Promise.reject(error)
   }

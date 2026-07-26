@@ -9,7 +9,9 @@ public class JacksonConfig {
 
     @Bean
     public ObjectMapper objectMapper() {
-        // 创建并返回 ObjectMapper 实例，Spring 会自动将其注入到容器中
-        return new ObjectMapper();
+        ObjectMapper mapper = new ObjectMapper();
+        // BigDecimal 序列化为普通数字字符串 "4.90" 而非科学计数法
+        mapper.configure(com.fasterxml.jackson.databind.SerializationFeature.WRITE_BIGDECIMAL_AS_PLAIN, true);
+        return mapper;
     }
 }

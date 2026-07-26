@@ -16,7 +16,7 @@
       >
         <div class="plan-name">{{ plan.name }}</div>
         <div class="plan-price">
-          <span class="plan-currency">¥</span>{{ Number(plan.price).toFixed(2) }}
+          <span class="plan-currency">¥</span>{{ fmtPrice(plan.price) }}
         </div>
         <div class="plan-features">
           <div class="plan-feature">
@@ -43,7 +43,7 @@
     <el-tooltip content="微信/支付宝支付即将上线，敬请期待" placement="top">
       <span style="display:block; margin-top: 20px;">
         <el-button type="primary" size="large" style="width:100%;" disabled>
-          即将上线 · ¥{{ selectedPlan?.price }}
+          即将上线 · ¥{{ fmtPrice(selectedPlan?.price) }}
         </el-button>
       </span>
     </el-tooltip>
@@ -60,6 +60,12 @@ defineEmits(['purchased', 'requireLogin'])
 
 const plans = ref([])
 const activePlanId = ref(null)
+
+const fmtPrice = (p) => {
+  if (p === undefined || p === null) return ''
+  const n = Number(p)
+  return isNaN(n) ? String(p) : n.toFixed(2)
+}
 
 const selectedPlan = computed(() => plans.value.find(p => p.id === activePlanId.value))
 
