@@ -5,11 +5,10 @@
 # ---- Stage 1: 编译 ----
 FROM maven:3.9-eclipse-temurin-25-alpine AS builder
 WORKDIR /build
-COPY pom.xml mvnw mvnw.cmd ./
-COPY .mvn .mvn/
-RUN mvnw dependency:go-offline -q 2>/dev/null || true
+COPY pom.xml .
+RUN mvn dependency:go-offline -q 2>/dev/null || true
 COPY src src/
-RUN mvnw package -DskipTests -q
+RUN mvn package -DskipTests -q
 
 # ---- Stage 2: 运行 ----
 FROM eclipse-temurin:25-jre-alpine
