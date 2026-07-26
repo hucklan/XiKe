@@ -48,6 +48,10 @@ public class DocumentService {
         String extractedText;
         try (InputStream inputStream = file.getInputStream()) {
             extractedText = tika.parseToString(inputStream);
+        } catch (Exception e) {
+            throw new IllegalArgumentException(
+                    "文件解析失败，请确认文件未被密码保护或损坏。支持的文件格式: " +
+                    String.join(", ", ALLOWED_EXTENSIONS));
         }
 
         if (extractedText == null || extractedText.trim().isEmpty()) {

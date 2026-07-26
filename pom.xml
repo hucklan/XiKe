@@ -30,11 +30,17 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- 显式指定 poi-ooxml 版本，解决 EasyExcel 与 Tika 的 xmlbeans 冲突 -->
+        <!-- 对齐 POI 版本：EasyExcel 和 Tika 共用同一版本 -->
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
-            <version>5.2.5</version>
+            <version>5.4.0</version>
+        </dependency>
+        <!-- 显式 commons-compress：避免 Tika Archive 检测失败 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>1.27.1</version>
         </dependency>
         <!-- Apache Tika 核心与标准解析器 -->
         <dependency>
