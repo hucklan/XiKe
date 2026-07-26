@@ -29,6 +29,14 @@ spring:
       mail.smtp.starttls.enable: true
       mail.smtp.starttls.required: true
 
+  # Redis
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
+
 # MyBatis
 mybatis:
   configuration:

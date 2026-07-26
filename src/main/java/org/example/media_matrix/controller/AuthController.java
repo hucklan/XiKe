@@ -2,10 +2,8 @@ package org.example.media_matrix.controller;
 
 import org.example.media_matrix.common.Result;
 import org.example.media_matrix.config.JwtUtil;
-import org.example.media_matrix.entity.EmailVerification;
 import org.example.media_matrix.entity.User;
 import org.example.media_matrix.entity.UserSubscription;
-import org.example.media_matrix.mapper.EmailVerificationMapper;
 import org.example.media_matrix.mapper.UserMapper;
 import org.example.media_matrix.mapper.UserSubscriptionMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +18,8 @@ public class AuthController {
 
     @Autowired private UserMapper userMapper;
     @Autowired private UserSubscriptionMapper userSubscriptionMapper;
-    @Autowired private EmailVerificationMapper evMapper;
     @Autowired private JwtUtil jwtUtil;
+    @Autowired private VerificationController verificationController;
 
     @PostMapping("/register")
     public Result<Map<String, Object>> register(@RequestBody Map<String, String> body) {
@@ -41,9 +39,8 @@ public class AuthController {
             return Result.error(409, "该邮箱已被注册");
         }
 
-        // 检查邮箱是否已验证（30 分钟内验证过的记录）
-        EmailVerification ev = evMapper.selectLatestVerified(email);
-        if (ev == null) {
+        // Redis 检查邮箱是否已验证
+        if (!verificationController.isEmailVerified(email)) {
             return Result.error(400, "请先完成邮箱验证");
         }
 

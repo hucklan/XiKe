@@ -24,6 +24,21 @@ services:
     ports:
       - "${DB_PORT:-3306}:3306"
 
+  redis:
+    image: redis:7-alpine
+    container_name: xike-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - ./docker/data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+
   backend:
     build: .
     container_name: xike-backend
@@ -31,12 +46,16 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-media_matrix}
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       LLM_API_KEY: ${LLM_API_KEY}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
