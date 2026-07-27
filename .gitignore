@@ -42,3 +42,8 @@ docker/logs/
 
 ### VS Code ###
 .vscode/
+
+### Claude Code ###
+.claude/mcp.json
+.mcp.json
+.playwright-mcp/

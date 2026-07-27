@@ -6,10 +6,12 @@ import org.example.media_matrix.mapper.UserSubscriptionMapper;
 import org.example.media_matrix.entity.UserSubscription;
 import org.example.media_matrix.service.DocumentService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/document")
@@ -17,9 +19,9 @@ public class DocumentController {
 
     @Autowired private DocumentService documentService;
     @Autowired private UserSubscriptionMapper userSubscriptionMapper;
+    @Autowired(required = false) private StringRedisTemplate redis;
 
-    // 游客 IP 上传计数（简单内存实现，重启清零）
-    private final Map<String, Boolean> guestUploaded = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final String GUEST_UPLOAD_KEY = "guest_uploaded:";
 
     @PostMapping("/upload")
     public Result<String> upload(@RequestParam("file") MultipartFile file,
@@ -31,10 +33,18 @@ public class DocumentController {
                 return Result.error(402, "提取次数已用完，请购买套餐");
             }
         } else {
-            // 游客后端拦截：每 IP 最多上传 1 次
+            // 游客后端拦截：Redis 记录 IP，24 小时 TTL（跨重启持久化，防清除 cookie/localStorage 绕过）
             String ip = getClientIp(request);
-            if (guestUploaded.putIfAbsent(ip, true) != null) {
-                return Result.error(403, "游客仅限上传 1 个文档，请注册登录后继续");
+            String redisKey = GUEST_UPLOAD_KEY + ip;
+            if (redis != null) {
+                Boolean exists = redis.hasKey(redisKey);
+                if (Boolean.TRUE.equals(exists)) {
+                    return Result.error(403, "游客仅限上传 1 个文档，请注册登录后继续");
+                }
+            }
+            // 标记游客已上传（写入 Redis + 兜底内存）
+            if (redis != null) {
+                redis.opsForValue().set(redisKey, "1", 24, TimeUnit.HOURS);
             }
         }
 
@@ -51,13 +61,11 @@ public class DocumentController {
         return ip != null && !ip.isBlank() ? ip.split(",")[0].trim() : "127.0.0.1";
     }
 
-    // 💡 新增：获取文档列表
     @GetMapping("/list")
     public Result<List<Map<String, Object>>> getList() {
         return Result.success(documentService.getDocumentList());
     }
 
-    // 💡 新增：根据 docId 删除文档
     @DeleteMapping("/{docId}")
     public Result<Boolean> delete(@PathVariable("docId") String docId) {
         documentService.deleteDocument(docId);

@@ -94,15 +94,72 @@ public class DocumentService {
     }
 
     /**
-     * 固定步长 Chunking 切片算法
+     * 语义感知切片算法：优先按段落边界切分，超长段落再按固定步长切分。
+     * 避免 TXT/纯文本文档在段落中间被截断。
      */
-    private List<String> splitTextIntoChunks(String text, int chunkSize) {
+    private List<String> splitTextIntoChunks(String text, int maxChunkSize) {
         List<String> chunks = new ArrayList<>();
-        int length = text.length();
-        for (int i = 0; i < length; i += chunkSize) {
-            chunks.add(text.substring(i, Math.min(length, i + chunkSize)));
+        // 1. 先按段落（连续两个换行）切分
+        String[] paragraphs = text.split("\n\n+");
+        StringBuilder current = new StringBuilder();
+
+        for (String p : paragraphs) {
+            String trimmed = p.trim();
+            if (trimmed.isEmpty()) continue;
+
+            // 如果当前累加器加上新段落后不超过上限，则合并
+            if (current.length() > 0 && current.length() + trimmed.length() + 2 <= maxChunkSize) {
+                current.append("\n\n").append(trimmed);
+            } else {
+                // 当前累加器有内容，先保存
+                if (current.length() > 0) {
+                    chunks.add(current.toString());
+                }
+                current = new StringBuilder(trimmed);
+            }
+
+            // 如果单个段落超过上限，按固定步长切分
+            while (current.length() > maxChunkSize) {
+                int splitPos = findSmartSplitPos(current.toString(), maxChunkSize);
+                chunks.add(current.substring(0, splitPos));
+                current = new StringBuilder(current.substring(splitPos).trim());
+            }
         }
+
+        // 保存最后一段
+        if (current.length() > 0) {
+            chunks.add(current.toString());
+        }
+
+        // 兜底：如果完全没有段落概念（极短或无换行文本），回退到固定步长
+        if (chunks.isEmpty() && text.length() > 0) {
+            for (int i = 0; i < text.length(); i += maxChunkSize) {
+                chunks.add(text.substring(i, Math.min(text.length(), i + maxChunkSize)));
+            }
+        }
+
         return chunks;
+    }
+
+    /**
+     * 在目标位置附近寻找最佳的切分点（句号、换行、空格边界，避免截断词语）
+     */
+    private int findSmartSplitPos(String text, int target) {
+        if (text.length() <= target) return text.length();
+        // 向前搜索自然断点
+        for (int i = target - 1; i > target * 0.7; i--) {
+            char c = text.charAt(i);
+            if (c == '。' || c == '\n' || c == '；' || c == '？' || c == '！' || c == '.') {
+                return i + 1;
+            }
+        }
+        // 次选空格
+        for (int i = target - 1; i > target * 0.5; i--) {
+            if (text.charAt(i) == ' ' || text.charAt(i) == '\t') {
+                return i + 1;
+            }
+        }
+        return target; // 找不到自然断点，直接按长度切
     }
 
     @Transactional(rollbackFor = Exception.class)

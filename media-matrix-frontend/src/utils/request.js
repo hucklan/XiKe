@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 const TOKEN_KEY = 'media_matrix_token'
 const GUEST_EXTRACTED_KEY = 'media_matrix_guest_extracted'
 const GUEST_UPLOADED_KEY = 'media_matrix_guest_uploaded'
+const GUEST_COOKIE_DAYS = 1 // cookie 有效期（天），需用户主动清除才能重置
 
 const service = axios.create({ baseURL: '/api', timeout: 180000 })
 
@@ -13,11 +14,37 @@ export function setToken(t) { localStorage.setItem(TOKEN_KEY, t) }
 export function clearToken() { localStorage.removeItem(TOKEN_KEY) }
 
 // ---- 游客 ----
-export function isGuestExtracted() { return !!localStorage.getItem(GUEST_EXTRACTED_KEY) }
-export function markGuestExtracted() { localStorage.setItem(GUEST_EXTRACTED_KEY, '1') }
-export function isGuestUploaded() { return !!localStorage.getItem(GUEST_UPLOADED_KEY) }
-export function markGuestUploaded() { localStorage.setItem(GUEST_UPLOADED_KEY, '1') }
-export function clearGuestData() { localStorage.removeItem(GUEST_EXTRACTED_KEY); localStorage.removeItem(GUEST_UPLOADED_KEY) }
+// Cookie 辅助（双保险：localStorage + cookie，清除任一个都不影响限制）
+function setGuestCookie(key) {
+  const d = new Date()
+  d.setTime(d.getTime() + GUEST_COOKIE_DAYS * 24 * 60 * 60 * 1000)
+  document.cookie = `${key}=1;expires=${d.toUTCString()};path=/;SameSite=Lax`
+}
+function removeGuestCookie(key) {
+  document.cookie = `${key}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`
+}
+function hasGuestCookie(key) {
+  return document.cookie.split(';').some(c => c.trim().startsWith(key + '='))
+}
+
+export function isGuestExtracted() {
+  return !!localStorage.getItem(GUEST_EXTRACTED_KEY) || hasGuestCookie(GUEST_EXTRACTED_KEY)
+}
+export function markGuestExtracted() {
+  localStorage.setItem(GUEST_EXTRACTED_KEY, '1')
+  setGuestCookie(GUEST_EXTRACTED_KEY)
+}
+export function isGuestUploaded() {
+  return !!localStorage.getItem(GUEST_UPLOADED_KEY) || hasGuestCookie(GUEST_UPLOADED_KEY)
+}
+export function markGuestUploaded() {
+  localStorage.setItem(GUEST_UPLOADED_KEY, '1')
+  setGuestCookie(GUEST_UPLOADED_KEY)
+}
+export function clearGuestData() {
+  localStorage.removeItem(GUEST_EXTRACTED_KEY); localStorage.removeItem(GUEST_UPLOADED_KEY)
+  removeGuestCookie(GUEST_EXTRACTED_KEY); removeGuestCookie(GUEST_UPLOADED_KEY)
+}
 export function isLoggedIn() { return !!getToken() }
 
 let onLoginRequired = null

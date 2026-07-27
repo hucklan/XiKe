@@ -58,9 +58,10 @@ jwt:
   secret: ${JWT_SECRET:}
   expiration-days: ${JWT_EXPIRATION_DAYS:7}
 
-# Actuator 健康检查
+# Actuator 健康检查（注册到 /api/actuator 路径，确保 Nginx 反向代理可达）
 management:
   endpoints:
     web:
+      base-path: /api/actuator
       exposure:
         include: health
