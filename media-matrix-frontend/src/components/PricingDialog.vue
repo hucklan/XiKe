@@ -40,13 +40,13 @@
       </div>
     </div>
 
-    <el-tooltip content="微信/支付宝支付即将上线，敬请期待" placement="top">
-      <span style="display:block; margin-top: 20px;">
-        <el-button type="primary" size="large" style="width:100%;" disabled>
-          即将上线 · ¥{{ fmtPrice(selectedPlan?.price) }}
-        </el-button>
-      </span>
-    </el-tooltip>
+    <el-button type="primary" size="large" style="width:100%;margin-top:20px;"
+      :disabled="!selectedPlan" @click="handleRedeem">
+      🎁 使用兑换码激活 · ¥{{ fmtPrice(selectedPlan?.price) }}
+    </el-button>
+    <p style="text-align:center;font-size:12px;color:var(--text-muted);margin-top:8px;">
+      已有兑换码？在导航栏点击「兑换码」输入
+    </p>
   </el-dialog>
 </template>
 
@@ -56,7 +56,9 @@ import { getPlans } from '../api/kb'
 
 defineProps({ user: { type: Object, default: null } })
 const visible = defineModel('visible', { default: false })
-defineEmits(['purchased', 'requireLogin'])
+const emit = defineEmits(['purchased', 'requireLogin', 'redeem'])
+
+const handleRedeem = () => { emit('redeem') }
 
 const plans = ref([])
 const activePlanId = ref(null)

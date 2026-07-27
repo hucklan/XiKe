@@ -21,4 +21,10 @@ public interface UserSubscriptionMapper {
     @Update("UPDATE tb_user_subscription SET remaining_quota = remaining_quota - 1 " +
             "WHERE id = #{id} AND remaining_quota > 0")
     int decrementQuota(@Param("id") Long id);
+
+    /** 叠加配额 + 延长有效期（兑换码激活） */
+    @Update("UPDATE tb_user_subscription SET remaining_quota = remaining_quota + #{quota}, " +
+            "expires_at = DATE_ADD(expires_at, INTERVAL #{days} DAY) " +
+            "WHERE id = #{id}")
+    int addQuotaAndExtend(@Param("id") Long id, @Param("quota") int quota, @Param("days") int days);
 }

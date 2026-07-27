@@ -154,3 +154,32 @@ CREATE TABLE tb_feedback (
     INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='用户反馈表';
+
+
+-- ============================================================
+-- 8. 兑换码表
+-- ============================================================
+DROP TABLE IF EXISTS tb_redeem_code;
+CREATE TABLE tb_redeem_code (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '兑换码ID',
+    code        VARCHAR(20)  NOT NULL                COMMENT '兑换码（如 XK-A3F9-2B7E-8D1C）',
+    plan_id     INT          NOT NULL                COMMENT '对应套餐ID',
+    batch_id    VARCHAR(36)  DEFAULT NULL             COMMENT '批次号（UUID）',
+    status      TINYINT      NOT NULL DEFAULT 0      COMMENT '0=未使用 1=已使用 2=已作废',
+    used_by     BIGINT       DEFAULT NULL             COMMENT '使用者用户ID',
+    used_at     DATETIME     DEFAULT NULL             COMMENT '使用时间',
+    created_at  DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '生成时间',
+
+    PRIMARY KEY (id),
+    UNIQUE INDEX uk_code (code),
+    INDEX idx_batch_id (batch_id),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='兑换码表';
+
+
+-- ============================================================
+-- 9. 管理员标记（init-db 时自动设置）
+-- ============================================================
+ALTER TABLE tb_user ADD COLUMN is_admin TINYINT DEFAULT 0 COMMENT '是否管理员（0=否 1=是）';
+UPDATE tb_user SET is_admin = 1 WHERE id = 1;

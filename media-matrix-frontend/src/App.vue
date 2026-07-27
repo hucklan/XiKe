@@ -14,7 +14,9 @@
           </el-button>
           <template v-if="user">
             <span class="quota-badge">剩余 {{ user.quota }} 次</span>
+            <el-button link type="primary" @click="redeemDialog?.show()">兑换码</el-button>
             <el-button link type="primary" @click="showPricing = true">续费</el-button>
+            <el-button v-if="user.isAdmin" link @click="adminPanel?.show()" style="color:var(--warning);">管理</el-button>
             <el-dropdown trigger="click">
               <span class="user-name">
                 {{ user.username }} <el-icon><ArrowDown /></el-icon>
@@ -57,7 +59,13 @@
     <LoginDialog ref="loginDialog" @success="onLoginSuccess" />
 
     <!-- 套餐弹窗 -->
-    <PricingDialog v-model:visible="showPricing" :user="user" @purchased="onPurchased" @require-login="onNeedLogin" />
+    <PricingDialog v-model:visible="showPricing" :user="user" @purchased="onPurchased" @require-login="onNeedLogin" @redeem="onRedeem" />
+
+    <!-- 兑换码弹窗 -->
+    <RedeemDialog ref="redeemDialog" @redeemed="onPurchased" />
+
+    <!-- 管理面板 -->
+    <AdminPanel ref="adminPanel" />
 
     <!-- 反馈弹窗 -->
     <FeedbackDialog v-model:visible="showFeedback" />
@@ -72,9 +80,13 @@ import { getToken, setToken, clearToken, setLoginRequiredHandler, isLoggedIn, cl
 import DocumentExtractView from './components/DocumentExtractView.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import PricingDialog from './components/PricingDialog.vue'
+import RedeemDialog from './components/RedeemDialog.vue'
+import AdminPanel from './components/AdminPanel.vue'
 import FeedbackDialog from './components/FeedbackDialog.vue'
 
 const loginDialog = ref(null)
+const redeemDialog = ref(null)
+const adminPanel = ref(null)
 const user = ref(null)
 const showPricing = ref(false)
 const showFeedback = ref(false)
@@ -88,9 +100,10 @@ const refreshUser = async () => {
 }
 
 const onLoginSuccess = (data) => {
-  user.value = { userId: data.userId, username: data.username, quota: data.quota ?? 0 }
+  user.value = { userId: data.userId, username: data.username, quota: data.quota ?? 0, isAdmin: data.isAdmin }
 }
 const onPurchased = async () => { await refreshUser() }
+const onRedeem = () => { showPricing.value = false; redeemDialog.value?.show() }
 
 const handleLogout = () => {
   clearToken()

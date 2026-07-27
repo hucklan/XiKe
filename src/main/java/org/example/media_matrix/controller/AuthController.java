@@ -78,6 +78,7 @@ public class AuthController {
         data.put("userId", user.getId());
         data.put("username", user.getUsername());
         data.put("quota", quota);
+        data.put("isAdmin", user.getIsAdmin() != null && user.getIsAdmin() == 1);
         if (sub != null) {
             data.put("planName", "plan-" + sub.getPlanId());
             data.put("expiresAt", sub.getExpiresAt());
@@ -99,6 +100,7 @@ public class AuthController {
         data.put("quota", sub != null ? sub.getRemainingQuota() : 0);
         data.put("expiresAt", sub != null ? sub.getExpiresAt() : null);
         data.put("planId", sub != null ? sub.getPlanId() : null);
+        data.put("isAdmin", user.getIsAdmin() != null && user.getIsAdmin() == 1);
         return Result.success(data);
     }
 

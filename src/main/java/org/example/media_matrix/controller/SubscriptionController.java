@@ -25,6 +25,6 @@ public class SubscriptionController {
     @PostMapping("/purchase")
     public Result<Map<String, Object>> purchase(@RequestBody Map<String, Object> body,
                                                 @RequestAttribute(value = "userId", required = false) Long userId) {
-        return Result.error(503, "支付功能即将上线，敬请期待");
+        return Result.error(410, "请使用兑换码激活套餐：在导航栏点击「兑换码」");
     }
 }

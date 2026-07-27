@@ -50,6 +50,28 @@ export function purchasePlan(planId) {
   return request({ url: '/subscription/purchase', method: 'post', data: { planId } })
 }
 
+// ---- 兑换码 ----
+export function redeemCode(code) {
+  return request({ url: '/subscription/redeem', method: 'post', data: { code } })
+}
+export function redeemPreview(code) {
+  return request({ url: '/subscription/redeem-preview', method: 'post', data: { code } })
+}
+
+// ---- 管理端 ----
+export function getCodes(page, size) {
+  return request({ url: '/admin/codes', method: 'get', params: { page, size } })
+}
+export function generateCodes(planId, count) {
+  return request({ url: '/admin/codes/generate', method: 'post', data: { planId, count } })
+}
+export function voidCode(id) {
+  return request({ url: `/admin/codes/${id}/void`, method: 'put' })
+}
+export function exportCodes() {
+  return request({ url: '/admin/codes/export', method: 'get', responseType: 'blob' })
+}
+
 // ---- 反馈 ----
 export function submitFeedback(data) {
   return request({ url: '/feedback', method: 'post', data })
