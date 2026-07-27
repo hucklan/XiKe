@@ -53,7 +53,7 @@ public class DocumentExtractionController {
         }
         if (totalChars > MAX_EXTRACT_CHARS) {
             return Result.error(400, String.format(
-                "选中文档总字数（%d）超过上限（%d 字，约 6 万 token）。请减少文档或分次提取。",
+                "选中文档总字数（%d）超过上限（%d 字）。请减少文档或分次提取。",
                 totalChars, MAX_EXTRACT_CHARS));
         }
 
