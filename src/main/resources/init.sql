@@ -87,9 +87,9 @@ CREATE TABLE tb_subscription_plan (
   COMMENT='订阅套餐表';
 
 INSERT INTO tb_subscription_plan (id, name, price, extraction_quota, validity_days, sort_order) VALUES
-  (1, '体验单次包', 4.90,  100,  7,  1),
-  (2, '标准月卡',   19.90, 1200, 30, 2),
-  (3, '高级专业版', 39.90, 3000, 30, 3)
+  (1, '体验单次包', 2.90,  50,   7,  1),
+  (2, '标准月卡',   14.90, 800,  30, 2),
+  (3, '高级专业版', 24.90, 2000, 30, 3)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name), price = VALUES(price),
   extraction_quota = VALUES(extraction_quota),

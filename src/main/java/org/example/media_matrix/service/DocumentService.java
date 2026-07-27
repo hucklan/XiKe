@@ -47,19 +47,23 @@ public class DocumentService {
         double fileSizeMb = file.getSize() / (1024.0 * 1024.0);
 
         // 1. 使用 Apache Tika 自动识别格式并提取纯文本内容
+        byte[] rawBytes = file.getBytes();
         String extractedText;
-        try (InputStream inputStream = file.getInputStream()) {
-            extractedText = tika.parseToString(inputStream);
+        try {
+            extractedText = tika.parseToString(new java.io.ByteArrayInputStream(rawBytes));
         } catch (Exception e) {
-            log.error("Tika 解析文件失败: {}", fileName, e);
-            throw new IllegalArgumentException(
-                    "文件解析失败（" + e.getClass().getSimpleName() + ": " +
-                    (e.getMessage() != null ? e.getMessage().substring(0, Math.min(100, e.getMessage().length())) : "未知错误") +
-                    "）。请确认文件未被密码保护或损坏。");
+            // Tika 对极小文本文件可能识别失败，回退到 UTF-8 纯文本读取
+            log.warn("Tika 解析文件失败，尝试纯文本回退: {} ({})", fileName, e.getClass().getSimpleName());
+            extractedText = new String(rawBytes, java.nio.charset.StandardCharsets.UTF_8);
         }
 
         if (extractedText == null || extractedText.trim().isEmpty()) {
-            throw new IllegalArgumentException("无法从上传文件中提取到有效文本，请确认文件是否为扫描件图片或密码保护文件。");
+            // Tika 返回空文本时也回退到纯文本
+            log.warn("Tika 返回空文本，回退到纯文本: {}", fileName);
+            extractedText = new String(rawBytes, java.nio.charset.StandardCharsets.UTF_8);
+            if (extractedText.trim().isEmpty()) {
+                throw new IllegalArgumentException("无法从上传文件中提取到有效文本，请确认文件是否为扫描件图片或密码保护文件。");
+            }
         }
 
         // 2. 清理多余空行与格式化符号
@@ -179,11 +183,15 @@ public class DocumentService {
         List<Map<String, Object>> result = new ArrayList<>();
         grouped.forEach((docId, list) -> {
             if (!list.isEmpty()) {
+                int totalChars = list.stream()
+                        .mapToInt(c -> c.getChunkContent() != null ? c.getChunkContent().length() : 0)
+                        .sum();
                 Map<String, Object> map = new HashMap<>();
                 map.put("docId", docId);
                 map.put("fileName", list.get(0).getFileName());
                 map.put("fileSizeMb", list.get(0).getFileSizeMb());
                 map.put("chunkCount", list.size());
+                map.put("totalChars", totalChars);
                 result.add(map);
             }
         });

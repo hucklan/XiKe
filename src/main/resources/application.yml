@@ -12,11 +12,11 @@ spring:
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
 
-  # 文件上传限制
+  # 文件上传限制（10MB，纯文本已远超 3 万字上限）
   servlet:
     multipart:
-      max-file-size: 50MB
-      max-request-size: 200MB
+      max-file-size: 10MB
+      max-request-size: 50MB
 
   # 邮件发送
   mail:
@@ -47,11 +47,14 @@ logging:
   level:
     com.mediamatrix: debug
 
-# LLM API
+# LLM API（主力：GLM-4-Flash 免费模型；兜底：DeepSeek 付费模型）
 llm:
   api-key: ${LLM_API_KEY:}
-  base-url: ${LLM_BASE_URL:https://api.deepseek.com}
-  model: ${LLM_MODEL:deepseek-chat}
+  base-url: ${LLM_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
+  model: ${LLM_MODEL:glm-4-flash}
+  fallback-api-key: ${LLM_FALLBACK_API_KEY:}
+  fallback-base-url: ${LLM_FALLBACK_BASE_URL:https://api.deepseek.com}
+  fallback-model: ${LLM_FALLBACK_MODEL:deepseek-v4-flash}
 
 # JWT
 jwt:

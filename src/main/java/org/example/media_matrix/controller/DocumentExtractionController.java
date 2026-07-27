@@ -5,13 +5,16 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.example.media_matrix.common.Result;
 import org.example.media_matrix.dto.BatchExtractDTO;
 import org.example.media_matrix.dto.ExportDTO;
+import org.example.media_matrix.entity.DocumentChunk;
 import org.example.media_matrix.entity.UserSubscription;
+import org.example.media_matrix.mapper.DocumentChunkMapper;
 import org.example.media_matrix.mapper.UserSubscriptionMapper;
 import org.example.media_matrix.service.DocumentExtractionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -24,9 +27,11 @@ public class DocumentExtractionController {
 
     @Autowired private DocumentExtractionService extractionService;
     @Autowired private UserSubscriptionMapper userSubscriptionMapper;
+    @Autowired private DocumentChunkMapper documentChunkMapper;
     @Autowired(required = false) private StringRedisTemplate redis;
 
     private static final String GUEST_EXTRACT_KEY = "guest_extracted:";
+    private static final int MAX_EXTRACT_CHARS = 30_000;
 
     /**
      * 批量结构化数据提取接口（支持多文档：传入 docIds 数组）
@@ -35,6 +40,22 @@ public class DocumentExtractionController {
     public Result<List<Map<String, Object>>> batchExtract(@RequestBody BatchExtractDTO dto,
                                                            HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
+
+        // 提取前预检查：计算所有选中文档的总字数
+        long totalChars = 0;
+        for (String docId : dto.getDocIds()) {
+            QueryWrapper<DocumentChunk> qw = new QueryWrapper<>();
+            qw.eq("doc_id", docId);
+            List<DocumentChunk> chunks = documentChunkMapper.selectList(qw);
+            totalChars += chunks.stream()
+                    .mapToInt(c -> c.getChunkContent() != null ? c.getChunkContent().length() : 0)
+                    .sum();
+        }
+        if (totalChars > MAX_EXTRACT_CHARS) {
+            return Result.error(400, String.format(
+                "选中文档总字数（%d）超过上限（%d 字，约 6 万 token）。请减少文档或分次提取。",
+                totalChars, MAX_EXTRACT_CHARS));
+        }
 
         // 登录用户：检查并扣减配额
         if (userId != null) {

@@ -32,6 +32,15 @@ public class DocumentExtractionService {
     @org.springframework.beans.factory.annotation.Value("${llm.model}")
     private String model;
 
+    @org.springframework.beans.factory.annotation.Value("${llm.fallback-api-key:}")
+    private String fallbackApiKey;
+
+    @org.springframework.beans.factory.annotation.Value("${llm.fallback-base-url:}")
+    private String fallbackBaseUrl;
+
+    @org.springframework.beans.factory.annotation.Value("${llm.fallback-model:}")
+    private String fallbackModel;
+
     @Autowired
     private DocumentChunkMapper documentChunkMapper;
 
@@ -47,8 +56,8 @@ public class DocumentExtractionService {
             .readTimeout(120, TimeUnit.SECONDS)
             .build();
 
-    /** 单次 LLM 调用允许的最大输入字符数，超出时截断并记录 warn */
-    private static final int MAX_INPUT_CHARS = 100_000;
+    /** 单次 LLM 调用允许的最大输入字符数，超出则拒绝（保护 API 成本） */
+    private static final int MAX_INPUT_CHARS = 30_000;
 
     /** 文档级并行提取线程池（限制同时最多 3 个 LLM 调用） */
     private final ExecutorService docExtractionExecutor = Executors.newFixedThreadPool(3);
@@ -89,7 +98,7 @@ public class DocumentExtractionService {
     // ==================== 内部方法 ====================
 
     /**
-     * 将所有切片按顺序拼接为完整文本（切片间空行分隔），超长时截断保护。
+     * 将所有切片按顺序拼接为完整文本（切片间空行分隔），超长则拒绝。
      */
     private String mergeChunksToFullText(List<DocumentChunk> chunks) {
         StringBuilder sb = new StringBuilder();
@@ -100,16 +109,45 @@ public class DocumentExtractionService {
         }
         String fullText = sb.toString().trim();
         if (fullText.length() > MAX_INPUT_CHARS) {
-            log.warn("文档文本过长 ({} 字符)，截断至 {} 字符", fullText.length(), MAX_INPUT_CHARS);
-            fullText = fullText.substring(0, MAX_INPUT_CHARS);
+            throw new IllegalArgumentException(
+                String.format("文档文本过长（%d 字），当前单次提取上限为 %d 字。请减少文档或分次提取。",
+                    fullText.length(), MAX_INPUT_CHARS));
         }
         return fullText;
     }
 
     /**
-     * 构造全局提取 Prompt 并调用 DeepSeek API，返回 LLM 原始 JSON 字符串。
+     * 构造全局提取 Prompt 并调用 LLM，返回原始 JSON 字符串。
+     * 策略：主力模型（GLM-4-Flash 免费）→ JSON 解析失败重试一次 → 兜底模型（DeepSeek 付费）
      */
     private String callLlmForGlobalExtraction(List<String> targetFields, String fullText, String fileName) {
+        // 先尝试主力模型
+        try {
+            return callLlm(targetFields, fullText, fileName, model, baseUrl, apiKey);
+        } catch (Exception e) {
+            log.warn("主力模型 {} 调用失败: {}，重试一次", model, e.getMessage());
+            try {
+                return callLlm(targetFields, fullText, fileName, model, baseUrl, apiKey);
+            } catch (Exception e2) {
+                log.warn("主力模型 {} 重试仍失败: {}，启用兜底模型 {}", model, e2.getMessage(), fallbackModel);
+                if (fallbackApiKey != null && !fallbackApiKey.isBlank()
+                    && fallbackBaseUrl != null && !fallbackBaseUrl.isBlank()
+                    && fallbackModel != null && !fallbackModel.isBlank()) {
+                    try {
+                        return callLlm(targetFields, fullText, fileName, fallbackModel, fallbackBaseUrl, fallbackApiKey);
+                    } catch (Exception e3) {
+                        log.error("兜底模型 {} 也失败: {}", fallbackModel, e3.getMessage());
+                        throw new RuntimeException("数据抽取失败，所有模型均不可用: " + e3.getMessage());
+                    }
+                }
+                throw new RuntimeException("数据抽取失败，主力模型不可用且未配置兜底模型: " + e2.getMessage());
+            }
+        }
+    }
+
+    /** 实际调用指定 LLM API，失败或 JSON 解析异常均抛出 */
+    private String callLlm(List<String> targetFields, String fullText, String fileName,
+                           String modelName, String llmBaseUrl, String llmApiKey) throws IOException {
         // 全局提取 System Prompt
         String systemPrompt = String.format(
                 "你是一个专业的数据结构化提取引擎。请阅读以下完整文档，识别文档中所有独立的主体对象" +
@@ -126,17 +164,22 @@ public class DocumentExtractionService {
 
         // 构造请求
         ObjectNode requestJson = objectMapper.createObjectNode();
-        requestJson.put("model", model);
+        requestJson.put("model", modelName);
         requestJson.putObject("response_format").put("type", "json_object");
+        requestJson.put("max_tokens", 4096); // GLM-4 需要指定，防止输出被截断
 
         var messages = requestJson.putArray("messages");
         messages.addObject().put("role", "system").put("content", systemPrompt);
         messages.addObject().put("role", "user").put("content", userPrompt);
 
+        String llmUrl = llmBaseUrl.contains("bigmodel.cn")
+                ? llmBaseUrl + "/chat/completions"       // GLM API 不用 /v1 前缀
+                : llmBaseUrl + "/v1/chat/completions";   // OpenAI 兼容 API
+
         Request request = new Request.Builder()
-                .url(baseUrl + "/v1/chat/completions")
+                .url(llmUrl)
                 .post(RequestBody.create(requestJson.toString(), MediaType.get("application/json; charset=utf-8")))
-                .header("Authorization", "Bearer " + apiKey)
+                .header("Authorization", "Bearer " + llmApiKey)
                 .build();
 
         long startTime = System.currentTimeMillis();
