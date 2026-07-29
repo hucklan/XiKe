@@ -47,8 +47,8 @@ public class DocumentExtractionService {
             .readTimeout(120, TimeUnit.SECONDS)
             .build();
 
-    /** 单次 LLM 调用允许的最大输入字符数，超出时截断并记录 warn */
-    private static final int MAX_INPUT_CHARS = 100_000;
+    /** 单次 LLM 调用允许的最大输入字符数，超出则拒绝 */
+    private static final int MAX_INPUT_CHARS = 64_000;
 
     /** 文档级并行提取线程池（限制同时最多 3 个 LLM 调用） */
     private final ExecutorService docExtractionExecutor = Executors.newFixedThreadPool(3);
@@ -100,8 +100,9 @@ public class DocumentExtractionService {
         }
         String fullText = sb.toString().trim();
         if (fullText.length() > MAX_INPUT_CHARS) {
-            log.warn("文档文本过长 ({} 字符)，截断至 {} 字符", fullText.length(), MAX_INPUT_CHARS);
-            fullText = fullText.substring(0, MAX_INPUT_CHARS);
+            throw new IllegalArgumentException(
+                String.format("文档文本过长（%d 字），上限 %d 字。请减少文档或分次提取。",
+                    fullText.length(), MAX_INPUT_CHARS));
         }
         return fullText;
     }

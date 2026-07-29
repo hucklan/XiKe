@@ -46,26 +46,32 @@ public class DocumentService {
         String docId = UUID.randomUUID().toString();
         double fileSizeMb = file.getSize() / (1024.0 * 1024.0);
 
+        byte[] rawBytes = file.getBytes();
+
         // 1. 使用 Apache Tika 自动识别格式并提取纯文本内容
         String extractedText;
-        try (InputStream inputStream = file.getInputStream()) {
-            extractedText = tika.parseToString(inputStream);
+        try {
+            extractedText = tika.parseToString(new java.io.ByteArrayInputStream(rawBytes));
         } catch (Exception e) {
-            log.error("Tika 解析文件失败: {}", fileName, e);
-            throw new IllegalArgumentException(
-                    "文件解析失败（" + e.getClass().getSimpleName() + ": " +
-                    (e.getMessage() != null ? e.getMessage().substring(0, Math.min(100, e.getMessage().length())) : "未知错误") +
-                    "）。请确认文件未被密码保护或损坏。");
+            log.warn("Tika 解析失败，回退 UTF-8: {} ({})", fileName, e.getClass().getSimpleName());
+            extractedText = new String(rawBytes, java.nio.charset.StandardCharsets.UTF_8);
         }
 
         if (extractedText == null || extractedText.trim().isEmpty()) {
-            throw new IllegalArgumentException("无法从上传文件中提取到有效文本，请确认文件是否为扫描件图片或密码保护文件。");
+            extractedText = new String(rawBytes, java.nio.charset.StandardCharsets.UTF_8);
         }
 
-        // 2. 清理多余空行与格式化符号
+        // 2. 过滤 PDF 结构垃圾（Chrome Headless 生成的 PDF 尤其容易出此问题）
+        extractedText = filterPdfGarbage(extractedText);
+
+        if (extractedText.trim().isEmpty()) {
+            throw new IllegalArgumentException("无法从文件中提取到有效文本。文件可能是扫描件图片，或 PDF 使用了不兼容的压缩格式。");
+        }
+
+        // 3. 清理多余空行与格式化符号
         extractedText = cleanText(extractedText);
 
-        // 3. 按照规则切片（例如每 400 字一段）
+        // 4. 按照规则切片（例如每 400 字一段）
         List<String> chunks = splitTextIntoChunks(extractedText, 400);
 
         // 4. 批量切片入库
@@ -91,6 +97,92 @@ public class DocumentService {
         return rawText.replaceAll("\r\n", "\n")
                 .replaceAll("\n{3,}", "\n\n") // 压缩连续多个空行
                 .trim();
+    }
+
+    /**
+     * 过滤 Tika 从 PDF 中错误提取的结构垃圾（对象定义、字体编码、二进制流等），
+     * 只保留包含可读文本的行。
+     */
+    private String filterPdfGarbage(String text) {
+        if (text == null || text.isEmpty()) return text;
+
+        // 统计中文+英文可读字符的占比
+        long readable = text.codePoints()
+                .filter(c -> (c >= 0x4E00 && c <= 0x9FFF)  // CJK 汉字
+                          || (c >= 'a' && c <= 'z')
+                          || (c >= 'A' && c <= 'Z')
+                          || (c >= '0' && c <= '9')).count();
+
+        // 如果可读字符占比 >5%，说明 Tika 解析正常，不需要过滤
+        if (text.length() > 0 && (double) readable / text.length() > 0.05) {
+            return text;
+        }
+
+        log.info("检测到 PDF 结构垃圾（可读字符仅 {}/{}），执行过滤", readable, text.length());
+
+        StringBuilder result = new StringBuilder();
+        for (String line : text.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) continue;
+
+            // 跳过 PDF 结构行
+            if (trimmed.startsWith("%PDF")) continue;
+            if (trimmed.matches(".*\\d+ \\d+ obj.*")) continue;   // "1 0 obj"
+            if (trimmed.equals("endobj")) continue;
+            if (trimmed.equals("stream")) continue;
+            if (trimmed.equals("endstream")) continue;
+            if (trimmed.startsWith("/Type") || trimmed.startsWith("/Filter")
+                || trimmed.startsWith("/Subtype") || trimmed.startsWith("/Font")
+                || trimmed.startsWith("/Encoding") || trimmed.startsWith("/CID")
+                || trimmed.startsWith("/BaseFont") || trimmed.startsWith("/FontName")
+                || trimmed.startsWith("/ToUnicode") || trimmed.startsWith("/Descendant")
+                || trimmed.startsWith("/DW ") || trimmed.startsWith("/W ")
+                || trimmed.startsWith("/CapHeight") || trimmed.startsWith("/ItalicAngle")
+                || trimmed.startsWith("/StemV") || trimmed.startsWith("/Flags")
+                || trimmed.startsWith("/XHeight") || trimmed.startsWith("/Ascent")
+                || trimmed.startsWith("/Descent") || trimmed.startsWith("/Leading")
+                || trimmed.startsWith("/MaxWidth") || trimmed.startsWith("/AvgWidth")
+                || trimmed.startsWith("/FontBBox") || trimmed.startsWith("/FontMatrix")
+                || trimmed.startsWith("/FontFile") || trimmed.startsWith("/CharSet")
+                || trimmed.startsWith("/CIDToGID") || trimmed.startsWith("/CIDSystemInfo")
+                || trimmed.startsWith("/Resources") || trimmed.startsWith("/Contents")
+                || trimmed.startsWith("/StructParents") || trimmed.startsWith("/Parent")
+                || trimmed.startsWith("/MediaBox") || trimmed.startsWith("/CropBox")
+                || trimmed.startsWith("/Rotate") || trimmed.startsWith("/Annots")
+                || trimmed.startsWith("/ProcSet") || trimmed.startsWith("/ExtGState")
+                || trimmed.startsWith("/XObject") || trimmed.startsWith("/ColorSpace")
+                || trimmed.startsWith("/Pattern") || trimmed.startsWith("/Shading")
+                || trimmed.equals("xref") || trimmed.equals("startxref")
+                || trimmed.equals("trailer") || trimmed.startsWith("%%EOF"))
+                continue;
+
+            // 跳过十六进制字符串 <FEFF...>
+            if (trimmed.startsWith("<") && trimmed.endsWith(">") && trimmed.length() > 20) continue;
+
+            // 跳过纯数字行（ID 序列等）
+            if (trimmed.matches("^[0-9\\s]+$")) continue;
+
+            // 跳过特征明显的二进制垃圾：含大量不可打印字符
+            long nonPrintable = trimmed.codePoints()
+                    .filter(c -> c < 32 && c != '\t' && c != '\n' && c != '\r').count();
+            if (trimmed.length() > 0 && (double) nonPrintable / trimmed.length() > 0.3) continue;
+
+            // 跳过字体编码表（重复 g0/g0/g0 模式的行）
+            if (trimmed.matches("^(/g\\d+\\s*)+$") || trimmed.matches("^(/g\\d+\\s*)+.*")) continue;
+
+            // 跳过 PDF 对象引用（纯数字 R 模式）
+            if (trimmed.matches("^\\d+ \\d+ R$")) continue;
+
+            result.append(trimmed).append('\n');
+        }
+
+        String filtered = result.toString().trim();
+        // 如果过滤后文本量不到原来的 30%，说明确实清除了大量垃圾
+        if (filtered.length() < text.length() * 0.9) {
+            double cleaned = (1.0 - (double) filtered.length() / text.length()) * 100;
+            log.info("PDF 过滤: {} → {} 字符（清理 {}%）", text.length(), filtered.length(), Math.round(cleaned));
+        }
+        return filtered;
     }
 
     /**

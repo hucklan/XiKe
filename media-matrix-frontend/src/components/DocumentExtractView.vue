@@ -7,7 +7,7 @@
         <div class="dropzone-body">
           <span class="dropzone-icon">📎</span>
           <div class="dropzone-title">拖拽文件到此处，或点击上传</div>
-          <div class="dropzone-hint">PDF、Word、Excel、PPT、TXT、Markdown · 最大 50MB</div>
+          <div class="dropzone-hint">PDF、Word、Excel、PPT、TXT、Markdown · 最大 20MB · 每次最多 3 个文档</div>
         </div>
       </el-upload>
       <p class="upload-status" v-if="uploading">{{ uploading }} 正在解析…</p>
@@ -26,7 +26,7 @@
       </div>
       <div class="doc-tags">
         <span v-for="doc in docList" :key="doc.docId" class="doc-chip" :class="{ selected: selectedDocIds.includes(doc.docId) }" @click="toggleDoc(doc.docId)">
-          {{ doc.fileName }} <span class="chip-meta">{{ doc.chunkCount }}切片</span>
+          {{ doc.fileName }} <span class="chip-meta">{{ doc.chunkCount }}片 · {{ fmtChars(doc.totalChars) }}字</span>
           <span class="chip-del" @click.stop="handleDeleteDoc(doc.docId)" title="删除文档">×</span>
         </span>
       </div>
@@ -59,8 +59,12 @@
           {{ exporting ? '导出中…' : '导出 Excel' }}
         </el-button>
         <el-button v-if="tableData.length > 0" size="large" @click="tableData = []">清空结果</el-button>
-        <span class="action-hint" v-if="selectedDocIds.length === 0">请先在文档列表中点击选择文件</span>
-        <span class="action-info" v-else>已选 {{ selectedDocIds.length }} 个文档</span>
+        <span class="action-hint" v-if="selectedDocIds.length === 0">请先在文档列表中点击选择文件（每次最多 3 个）</span>
+        <span class="action-info" v-else>
+          已选 {{ selectedDocIds.length }} 个 · {{ selectedTotalChars }} 字
+          <span v-if="selectedTotalChars > 128000" style="color:var(--danger);font-weight:700;"> ⚠ 超出限制</span>
+          <span v-else-if="selectedTotalChars > 80000" style="color:#E6A23C;"> · 文档较多，高峰期可能较慢</span>
+        </span>
       </div>
     </section>
 
@@ -149,6 +153,7 @@ const toggleDoc = (id) => {
   const i = selectedDocIds.value.indexOf(id)
   if (i >= 0) { selectedDocIds.value.splice(i, 1); return }
   if (!isLoggedIn() && selectedDocIds.value.length >= 1) { ElMessage.warning('游客模式每次只能选择 1 个文档'); return }
+  if (selectedDocIds.value.length >= 3) { ElMessage.warning('每次最多选择 3 个文档'); return }
   selectedDocIds.value.push(id)
 }
 
@@ -178,6 +183,18 @@ const showInput = () => { inputVisible.value = true; nextTick(() => fieldInputRe
 const handleInputConfirm = () => { const v = inputValue.value.trim(); if (v && !fields.value.includes(v)) fields.value.push(v); inputVisible.value = false; inputValue.value = '' }
 const resetFields = () => { fields.value = [...TEMPLATES.custom]; activeTemplate.value = 'custom' }
 const applyTemplate = (k) => { activeTemplate.value = k; fields.value = [...TEMPLATES[k]] }
+
+/* ---- 辅助 ---- */
+const fmtChars = (n) => {
+  if (!n && n !== 0) return '—'
+  return n >= 10000 ? (n / 10000).toFixed(1) + '万' : n >= 1000 ? (n / 1000).toFixed(0) + 'k' : String(n)
+}
+const selectedTotalChars = computed(() => {
+  return selectedDocIds.value.reduce((sum, id) => {
+    const doc = docList.value.find(d => d.docId === id)
+    return sum + (doc?.totalChars || 0)
+  }, 0)
+})
 
 /* ---- 提取 ---- */
 const tableData = ref([])

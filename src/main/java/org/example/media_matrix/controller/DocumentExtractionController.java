@@ -5,13 +5,16 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.example.media_matrix.common.Result;
 import org.example.media_matrix.dto.BatchExtractDTO;
 import org.example.media_matrix.dto.ExportDTO;
+import org.example.media_matrix.entity.DocumentChunk;
 import org.example.media_matrix.entity.UserSubscription;
+import org.example.media_matrix.mapper.DocumentChunkMapper;
 import org.example.media_matrix.mapper.UserSubscriptionMapper;
 import org.example.media_matrix.service.DocumentExtractionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -24,17 +27,44 @@ public class DocumentExtractionController {
 
     @Autowired private DocumentExtractionService extractionService;
     @Autowired private UserSubscriptionMapper userSubscriptionMapper;
+    @Autowired private DocumentChunkMapper documentChunkMapper;
     @Autowired(required = false) private StringRedisTemplate redis;
 
     private static final String GUEST_EXTRACT_KEY = "guest_extracted:";
+    private static final int MAX_DOCS = 3;
+    private static final int MAX_TOTAL_CHARS = 128_000;
 
     /**
-     * 批量结构化数据提取接口（支持多文档：传入 docIds 数组）
+     * 批量结构化数据提取接口（最多 3 个文档，合计上限约 12.8 万字）
      */
     @PostMapping("/batch")
     public Result<List<Map<String, Object>>> batchExtract(@RequestBody BatchExtractDTO dto,
                                                            HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
+
+        // 限制文档数量
+        if (dto.getDocIds() == null || dto.getDocIds().isEmpty()) {
+            return Result.error(400, "请选择至少 1 个文档");
+        }
+        if (dto.getDocIds().size() > MAX_DOCS) {
+            return Result.error(400, "单次最多提取 " + MAX_DOCS + " 个文档，当前选择了 " + dto.getDocIds().size() + " 个");
+        }
+
+        // 预检查总字符数
+        long totalChars = 0;
+        for (String docId : dto.getDocIds()) {
+            QueryWrapper<DocumentChunk> qw = new QueryWrapper<>();
+            qw.eq("doc_id", docId);
+            List<DocumentChunk> chunks = documentChunkMapper.selectList(qw);
+            totalChars += chunks.stream()
+                    .mapToInt(c -> c.getChunkContent() != null ? c.getChunkContent().length() : 0)
+                    .sum();
+        }
+        if (totalChars > MAX_TOTAL_CHARS) {
+            return Result.error(400, String.format(
+                "选中文档总字数（%d）超过上限（%d 字）。请减少文档数量或分次提取。",
+                totalChars, MAX_TOTAL_CHARS));
+        }
 
         // 登录用户：检查并扣减配额
         if (userId != null) {
