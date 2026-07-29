@@ -32,24 +32,14 @@ public class DocumentExtractionService {
     @org.springframework.beans.factory.annotation.Value("${llm.model}")
     private String model;
 
-    // ===== 多模型兜底链：GLM → ERNIE → Qwen =====
-    @org.springframework.beans.factory.annotation.Value("${llm.fallback-ernie-api-key:}")
-    private String ernieApiKey;
+    @org.springframework.beans.factory.annotation.Value("${llm.fallback-api-key:}")
+    private String fallbackApiKey;
 
-    @org.springframework.beans.factory.annotation.Value("${llm.fallback-ernie-base-url:}")
-    private String ernieBaseUrl;
+    @org.springframework.beans.factory.annotation.Value("${llm.fallback-base-url:}")
+    private String fallbackBaseUrl;
 
-    @org.springframework.beans.factory.annotation.Value("${llm.fallback-ernie-model:}")
-    private String ernieModel;
-
-    @org.springframework.beans.factory.annotation.Value("${llm.fallback-qwen-api-key:}")
-    private String qwenApiKey;
-
-    @org.springframework.beans.factory.annotation.Value("${llm.fallback-qwen-base-url:}")
-    private String qwenBaseUrl;
-
-    @org.springframework.beans.factory.annotation.Value("${llm.fallback-qwen-model:}")
-    private String qwenModel;
+    @org.springframework.beans.factory.annotation.Value("${llm.fallback-model:}")
+    private String fallbackModel;
 
     @Autowired
     private DocumentChunkMapper documentChunkMapper;
@@ -128,10 +118,10 @@ public class DocumentExtractionService {
 
     /**
      * 构造全局提取 Prompt 并调用 LLM，返回原始 JSON 字符串。
-     * 策略：GLM-4.7-Flash（免费）→ 百度 ERNIE-Speed（免费）→ 阿里 Qwen-Turbo（¥0.02/次）
+     * 策略：主力模型（GLM-4-Flash 免费）→ JSON 解析失败重试一次 → 兜底模型（DeepSeek 付费）
      */
     private String callLlmForGlobalExtraction(List<String> targetFields, String fullText, String fileName) {
-        // 主力模型：GLM-4.7-Flash，失败重试一次
+        // 先尝试主力模型
         try {
             return callLlm(targetFields, fullText, fileName, model, baseUrl, apiKey);
         } catch (Exception e) {
@@ -139,34 +129,20 @@ public class DocumentExtractionService {
             try {
                 return callLlm(targetFields, fullText, fileName, model, baseUrl, apiKey);
             } catch (Exception e2) {
-                log.warn("主力模型 {} 重试仍失败，尝试兜底模型链", model);
-                // 遍历兜底模型链
-                for (FallbackModel fb : buildFallbackChain()) {
+                log.warn("主力模型 {} 重试仍失败: {}，启用兜底模型 {}", model, e2.getMessage(), fallbackModel);
+                if (fallbackApiKey != null && !fallbackApiKey.isBlank()
+                    && fallbackBaseUrl != null && !fallbackBaseUrl.isBlank()
+                    && fallbackModel != null && !fallbackModel.isBlank()) {
                     try {
-                        log.info("尝试兜底模型: {}", fb.model);
-                        return callLlm(targetFields, fullText, fileName, fb.model, fb.baseUrl, fb.apiKey);
-                    } catch (Exception ef) {
-                        log.warn("兜底模型 {} 调用失败: {}", fb.model, ef.getMessage());
+                        return callLlm(targetFields, fullText, fileName, fallbackModel, fallbackBaseUrl, fallbackApiKey);
+                    } catch (Exception e3) {
+                        log.error("兜底模型 {} 也失败: {}", fallbackModel, e3.getMessage());
+                        throw new RuntimeException("数据抽取失败，所有模型均不可用: " + e3.getMessage());
                     }
                 }
-                throw new RuntimeException("所有模型均不可用，请稍后重试。主力=" + model + " 错误: " + e2.getMessage());
+                throw new RuntimeException("数据抽取失败，主力模型不可用且未配置兜底模型: " + e2.getMessage());
             }
         }
-    }
-
-    /** 构建可用兜底模型列表 */
-    private List<FallbackModel> buildFallbackChain() {
-        List<FallbackModel> chain = new ArrayList<>();
-        if (ernieApiKey != null && !ernieApiKey.isBlank() && ernieBaseUrl != null && !ernieBaseUrl.isBlank())
-            chain.add(new FallbackModel(ernieModel, ernieBaseUrl, ernieApiKey));
-        if (qwenApiKey != null && !qwenApiKey.isBlank() && qwenBaseUrl != null && !qwenBaseUrl.isBlank())
-            chain.add(new FallbackModel(qwenModel, qwenBaseUrl, qwenApiKey));
-        return chain;
-    }
-
-    private static class FallbackModel {
-        final String model, baseUrl, apiKey;
-        FallbackModel(String m, String b, String k) { this.model = m; this.baseUrl = b; this.apiKey = k; }
     }
 
     /** 实际调用指定 LLM API，失败或 JSON 解析异常均抛出 */

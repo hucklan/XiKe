@@ -59,12 +59,9 @@ services:
       LLM_API_KEY: ${LLM_API_KEY}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}
       LLM_MODEL: ${LLM_MODEL:-glm-4-flash}
-      LLM_ERNIE_API_KEY: ${LLM_ERNIE_API_KEY}
-      LLM_ERNIE_MODEL: ${LLM_ERNIE_MODEL:-ernie-speed-128k}
-      LLM_ERNIE_BASE_URL: ${LLM_ERNIE_BASE_URL:-https://qianfan.baidubce.com/v2}
-      LLM_QWEN_API_KEY: ${LLM_QWEN_API_KEY}
-      LLM_QWEN_MODEL: ${LLM_QWEN_MODEL:-qwen-turbo}
-      LLM_QWEN_BASE_URL: ${LLM_QWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      LLM_FALLBACK_API_KEY: ${LLM_FALLBACK_API_KEY}
+      LLM_FALLBACK_BASE_URL: ${LLM_FALLBACK_BASE_URL:-https://api.deepseek.com}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-deepseek-v4-flash}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION_DAYS: ${JWT_EXPIRATION_DAYS:-7}
       MAIL_HOST: ${MAIL_HOST:-smtp.qq.com}

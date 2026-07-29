@@ -47,19 +47,14 @@ logging:
   level:
     com.mediamatrix: debug
 
-# LLM API 多模型兜底链：GLM-4.7-Flash（免费）→ ERNIE-Speed（免费）→ Qwen-Turbo（¥0.02/次）
+# LLM API（主力：GLM-4-Flash 免费模型；兜底：DeepSeek 付费模型）
 llm:
   api-key: ${LLM_API_KEY:}
   base-url: ${LLM_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
   model: ${LLM_MODEL:glm-4-flash}
-  # 百度 ERNIE-Speed（永久免费，OpenAI 兼容）
-  fallback-ernie-api-key: ${LLM_ERNIE_API_KEY:}
-  fallback-ernie-base-url: ${LLM_ERNIE_BASE_URL:https://qianfan.baidubce.com/v2}
-  fallback-ernie-model: ${LLM_ERNIE_MODEL:ernie-speed-128k}
-  # 阿里 Qwen-Turbo（新用户 100 万 token 免费 / 90 天，之后 ¥0.30/百万）
-  fallback-qwen-api-key: ${LLM_QWEN_API_KEY:}
-  fallback-qwen-base-url: ${LLM_QWEN_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
-  fallback-qwen-model: ${LLM_QWEN_MODEL:qwen-turbo}
+  fallback-api-key: ${LLM_FALLBACK_API_KEY:}
+  fallback-base-url: ${LLM_FALLBACK_BASE_URL:https://api.deepseek.com}
+  fallback-model: ${LLM_FALLBACK_MODEL:deepseek-v4-flash}
 
 # JWT
 jwt:
