@@ -3,8 +3,10 @@ package org.example.media_matrix.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.media_matrix.common.Result;
+import org.example.media_matrix.entity.Feedback;
 import org.example.media_matrix.entity.RedeemCode;
 import org.example.media_matrix.entity.SubscriptionPlan;
+import org.example.media_matrix.mapper.FeedbackMapper;
 import org.example.media_matrix.mapper.RedeemCodeMapper;
 import org.example.media_matrix.mapper.UserMapper;
 import org.example.media_matrix.service.RedeemService;
@@ -22,6 +24,7 @@ public class RedeemController {
 
     @Autowired private RedeemService redeemService;
     @Autowired private RedeemCodeMapper redeemCodeMapper;
+    @Autowired private FeedbackMapper feedbackMapper;
     @Autowired private UserMapper userMapper;
 
     // ==================== 用户端 ====================
@@ -142,6 +145,34 @@ public class RedeemController {
             offset += batch;
         } while (!list.isEmpty());
         w.flush();
+    }
+
+    // ==================== 管理员：反馈 + 统计 ====================
+
+    @GetMapping("/api/admin/feedback")
+    public Result<Map<String, Object>> listFeedback(@RequestParam(defaultValue = "1") int page,
+                                                     @RequestParam(defaultValue = "20") int size,
+                                                     @RequestAttribute(value = "userId") Long userId) {
+        if (!isAdmin(userId)) return Result.error(403, "无权限");
+        int offset = (page - 1) * size;
+        List<Feedback> list = feedbackMapper.selectPage(offset, size);
+        long total = feedbackMapper.selectCount();
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("list", list);
+        data.put("total", total);
+        return Result.success(data);
+    }
+
+    @GetMapping("/api/admin/stats")
+    public Result<Map<String, Object>> getStats(@RequestAttribute(value = "userId") Long userId) {
+        if (!isAdmin(userId)) return Result.error(403, "无权限");
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("userCount", userMapper.selectCount(null));
+        data.put("codeCount", redeemCodeMapper.selectCount());
+        data.put("feedbackCount", feedbackMapper.selectCount());
+        // 查询有有效订阅的用户数（remaining_quota > 0 AND expires_at > NOW()）
+        data.put("activeSubs", userMapper.selectActiveSubscriptionCount());
+        return Result.success(data);
     }
 
     private String getClientIp(HttpServletRequest request) {

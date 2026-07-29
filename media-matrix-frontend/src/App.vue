@@ -4,7 +4,7 @@
     <header class="nav">
       <div class="nav-inner">
         <div class="nav-left">
-          <span class="logo">析</span>
+          <img src="/xike-icon.svg" class="logo" alt="析客" />
           <span class="brand">析客</span>
           <span class="brand-tag">智能AI文档提取</span>
         </div>
@@ -149,7 +149,7 @@ onMounted(() => { if (getToken()) refreshUser() })
   padding: 0 24px;
 }
 .nav-left { display: flex; align-items: center; gap: 8px; }
-.logo { font-size: 20px; color: #fff; background: var(--primary); width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; }
+.logo { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; }
 .brand { font-weight: 700; font-size: 16px; color: var(--text); }
 .brand-tag {
   font-size: 11px;

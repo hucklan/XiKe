@@ -75,6 +75,12 @@ export function voidCode(id) {
 export function exportCodes() {
   return request({ url: '/admin/codes/export', method: 'get', responseType: 'blob' })
 }
+export function getFeedbackList(page, size) {
+  return request({ url: '/admin/feedback', method: 'get', params: { page, size } })
+}
+export function getAdminStats() {
+  return request({ url: '/admin/stats', method: 'get' })
+}
 
 // ---- 反馈 ----
 export function submitFeedback(data) {

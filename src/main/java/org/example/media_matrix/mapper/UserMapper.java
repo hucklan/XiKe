@@ -15,4 +15,7 @@ public interface UserMapper extends BaseMapper<User> {
 
     @Update("UPDATE tb_user SET password_hash = #{hash} WHERE email = #{email}")
     int updatePasswordByEmail(@Param("email") String email, @Param("hash") String hash);
+
+    @Select("SELECT COUNT(*) FROM tb_user_subscription WHERE remaining_quota > 0 AND expires_at > NOW()")
+    int selectActiveSubscriptionCount();
 }
