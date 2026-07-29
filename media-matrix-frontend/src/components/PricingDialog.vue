@@ -54,9 +54,8 @@
 import { ref, computed, watch } from 'vue'
 import { getPlans } from '../api/kb'
 
-defineProps({ user: { type: Object, default: null } })
 const visible = defineModel('visible', { default: false })
-const emit = defineEmits(['purchased', 'requireLogin', 'redeem'])
+const emit = defineEmits(['redeem'])
 
 const handleRedeem = () => { emit('redeem') }
 

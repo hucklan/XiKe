@@ -21,10 +21,4 @@ public class SubscriptionController {
                         .orderByAsc("sort_order"));
         return Result.success(plans);
     }
-
-    @PostMapping("/purchase")
-    public Result<Map<String, Object>> purchase(@RequestBody Map<String, Object> body,
-                                                @RequestAttribute(value = "userId", required = false) Long userId) {
-        return Result.error(410, "请使用兑换码激活套餐：在导航栏点击「兑换码」");
-    }
 }

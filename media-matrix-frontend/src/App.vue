@@ -59,7 +59,7 @@
     <LoginDialog ref="loginDialog" @success="onLoginSuccess" />
 
     <!-- 套餐弹窗 -->
-    <PricingDialog v-model:visible="showPricing" :user="user" @purchased="onPurchased" @require-login="onNeedLogin" @redeem="onRedeem" />
+    <PricingDialog v-model:visible="showPricing" @redeem="onRedeem" />
 
     <!-- 兑换码弹窗 -->
     <RedeemDialog ref="redeemDialog" @redeemed="onPurchased" />
@@ -74,9 +74,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Present, ArrowDown } from '@element-plus/icons-vue'
 import { getUserInfo } from './api/kb'
-import { getToken, setToken, clearToken, setLoginRequiredHandler, isLoggedIn, clearGuestData } from './utils/request'
+import { getToken, clearToken, setLoginRequiredHandler, isLoggedIn, clearGuestData } from './utils/request'
 import DocumentExtractView from './components/DocumentExtractView.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import PricingDialog from './components/PricingDialog.vue'

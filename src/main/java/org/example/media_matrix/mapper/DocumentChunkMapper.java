@@ -21,7 +21,7 @@ public interface DocumentChunkMapper extends BaseMapper<DocumentChunk>{
     @Select("SELECT * FROM tb_document_chunk WHERE user_id = #{userId}")
     List<DocumentChunk> selectByUserId(@Param("userId") Long userId);
 
-    @Delete("DELETE FROM tb_document_chunk WHERE doc_id = #{docId} AND (user_id = #{userId} OR user_id IS NULL)")
+    @Delete("DELETE FROM tb_document_chunk WHERE doc_id = #{docId} AND user_id = #{userId}")
     int deleteByDocIdAndUserId(@Param("docId") String docId, @Param("userId") Long userId);
 
 }

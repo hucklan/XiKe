@@ -46,10 +46,6 @@ export function verifyCode(data) {
 export function getPlans() {
   return request({ url: '/subscription/plans', method: 'get' })
 }
-export function purchasePlan(planId) {
-  return request({ url: '/subscription/purchase', method: 'post', data: { planId } })
-}
-
 // ---- 兑换码 ----
 export function redeemCode(code) {
   return request({ url: '/subscription/redeem', method: 'post', data: { code } })

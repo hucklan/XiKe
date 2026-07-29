@@ -118,30 +118,7 @@ CREATE TABLE tb_user_subscription (
 
 
 -- ============================================================
--- 6. 邮箱验证码表
--- ============================================================
-DROP TABLE IF EXISTS tb_email_verification;
-CREATE TABLE tb_email_verification (
-    id               BIGINT       NOT NULL AUTO_INCREMENT COMMENT '记录ID',
-    email            VARCHAR(128) NOT NULL                COMMENT '邮箱地址',
-    code             VARCHAR(10)  NOT NULL                COMMENT '验证码',
-    expires_at       DATETIME     NOT NULL                COMMENT '过期时间',
-    used             TINYINT(1)   DEFAULT 0               COMMENT '是否已使用',
-    send_count_today INT          DEFAULT 0               COMMENT '该邮箱当日发送次数',
-    last_send_at     DATETIME     DEFAULT NULL             COMMENT '最近一次发送时间',
-    ip_address       VARCHAR(64)  DEFAULT NULL             COMMENT '发送时客户端IP',
-    created_at       DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-
-    PRIMARY KEY (id),
-    INDEX idx_email (email),
-    INDEX idx_email_used (email, used, expires_at),
-    INDEX idx_ip_date (ip_address, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  COMMENT='邮箱验证码表 - 存储验证码与发送频率记录';
-
-
--- ============================================================
--- 7. 用户反馈表
+-- 6. 用户反馈表
 -- ============================================================
 DROP TABLE IF EXISTS tb_feedback;
 CREATE TABLE tb_feedback (

@@ -20,6 +20,21 @@ public class VerificationController {
     @Autowired private MailService mailService;
     @Autowired private StringRedisTemplate redis;
 
+    // ========== 图形验证码 ==========
+
+    @GetMapping("/captcha")
+    public Result<CaptchaUtil.CaptchaResult> getCaptcha() {
+        return Result.success(captchaUtil.generate());
+    }
+
+    @PostMapping("/verify-captcha")
+    public Result<Boolean> verifyCaptcha(@RequestBody Map<String, String> body) {
+        boolean ok = captchaUtil.validate(body.get("ticketId"), body.get("answer"));
+        return ok ? Result.success(true) : Result.error(400, "验证码错误或已过期");
+    }
+
+    // ========== 邮箱验证码 ==========
+
     private static final int CODE_TTL = 10;           // 验证码有效期（分钟）
     private static final int COOLDOWN = 60;           // 发送冷却（秒）
     private static final int MAX_DAILY = 5;           // 每日上限

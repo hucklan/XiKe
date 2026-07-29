@@ -257,12 +257,12 @@ public class DocumentExtractionService {
      * Token 用量落库（复用原有审计逻辑）。
      */
     private void logTokenUsage(int promptTokens, int completionTokens, int totalTokens, long responseTimeMs) {
-        Long userId = 1L; // 生产环境从 SecurityContext 获取
-        Integer historyTotal = tokenUsageLogMapper.selectSumTotalTokensByUserId(userId);
+        Long forAccum = 1L;
+        Integer historyTotal = tokenUsageLogMapper.selectSumTotalTokensByUserId(forAccum);
         int accumulatedTokens = (historyTotal == null ? 0 : historyTotal) + totalTokens;
 
         TokenUsageLog usageLog = new TokenUsageLog();
-        usageLog.setUserId(userId);
+        usageLog.setUserId(forAccum);
         usageLog.setModelName(model);
         usageLog.setPromptTokens(promptTokens);
         usageLog.setCompletionTokens(completionTokens);
