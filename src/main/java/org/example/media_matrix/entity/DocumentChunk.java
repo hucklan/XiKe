@@ -25,4 +25,5 @@ public class DocumentChunk {
     private String chunkContent;
 
     private Date createTime;
+    private Long userId;
 }

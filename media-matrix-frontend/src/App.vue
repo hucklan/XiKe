@@ -50,7 +50,7 @@
     <footer class="footer">
       <span>© 2026 析客 Xike · 智能AI文档提取平台</span>
       <span class="footer-dot">·</span>
-      <span>由 DeepSeek AI 驱动</span>
+      <span>由AI驱动</span>
       <span class="footer-dot">·</span>
       <el-button link size="small" @click="showFeedback = true">意见反馈</el-button>
     </footer>

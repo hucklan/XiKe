@@ -20,11 +20,13 @@ CREATE TABLE tb_document_chunk (
     file_size_mb   DOUBLE       DEFAULT 0               COMMENT '文件大小(MB)',
     page_num       INT          DEFAULT 1               COMMENT '切片序号(从1开始)',
     chunk_content  MEDIUMTEXT                            COMMENT '切片文本内容',
+    user_id        BIGINT       DEFAULT NULL             COMMENT '上传用户ID（NULL=游客）',
     create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
 
     PRIMARY KEY (id),
     INDEX idx_doc_id (doc_id),
     INDEX idx_file_name (file_name),
+    INDEX idx_chunk_user (user_id),
     FULLTEXT INDEX ft_chunk_content (chunk_content) WITH PARSER ngram
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='文档切片表';

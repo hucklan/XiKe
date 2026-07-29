@@ -28,10 +28,10 @@ public class DocumentService {
     );
 
     /**
-     * 读取上传的 PDF/Word/TXT 文件，自动提取文本并切片入库（事务保护，中途失败全部回滚）
+     * 读取上传的文件，自动提取文本并切片入库。userId=null 为游客上传。
      */
     @Transactional(rollbackFor = Exception.class)
-    public String processAndChunkDocument(MultipartFile file) throws Exception {
+    public String processAndChunkDocument(MultipartFile file, Long userId) throws Exception {
         String fileName = file.getOriginalFilename();
 
         // 文件类型白名单校验
@@ -48,15 +48,31 @@ public class DocumentService {
 
         byte[] rawBytes = file.getBytes();
 
-        // 1. 使用 Apache Tika 自动识别格式并提取纯文本内容
-        String extractedText;
+        // 1. 提取文本：Tika 自动识别 → 失败则 PDFBox 强制解析 → 再失败才 UTF-8 兜底
+        String extractedText = null;
         try {
             extractedText = tika.parseToString(new java.io.ByteArrayInputStream(rawBytes));
         } catch (Exception e) {
-            log.warn("Tika 解析失败，回退 UTF-8: {} ({})", fileName, e.getClass().getSimpleName());
-            extractedText = new String(rawBytes, java.nio.charset.StandardCharsets.UTF_8);
+            log.warn("Tika 解析失败: {} ({})", fileName, e.getClass().getSimpleName());
         }
 
+        // Tika 失败或返回空时，对 PDF 文件尝试 PDFBox 强解
+        boolean isPdf = fileName != null && fileName.toLowerCase().endsWith(".pdf");
+        if ((extractedText == null || extractedText.trim().isEmpty()) && isPdf) {
+            try {
+                var parser = new org.apache.tika.parser.pdf.PDFParser();
+                var handler = new org.apache.tika.sax.BodyContentHandler(-1);
+                var metadata = new org.apache.tika.metadata.Metadata();
+                var context = new org.apache.tika.parser.ParseContext();
+                parser.parse(new java.io.ByteArrayInputStream(rawBytes), handler, metadata, context);
+                extractedText = handler.toString();
+                log.info("PDFBox 强解成功: {} ({} 字符)", fileName, extractedText.length());
+            } catch (Exception e2) {
+                log.warn("PDFBox 也失败: {} ({})", fileName, e2.getClass().getSimpleName());
+            }
+        }
+
+        // 最终兜底：纯文本 UTF-8
         if (extractedText == null || extractedText.trim().isEmpty()) {
             extractedText = new String(rawBytes, java.nio.charset.StandardCharsets.UTF_8);
         }
@@ -83,6 +99,7 @@ public class DocumentService {
             chunk.setFileSizeMb(fileSizeMb);
             chunk.setPageNum(pageCounter++);
             chunk.setChunkContent(chunkText);
+            chunk.setUserId(userId);
 
             documentChunkMapper.insert(chunk);
         }
@@ -255,15 +272,22 @@ public class DocumentService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void deleteDocument(String docId) {
-        documentChunkMapper.deleteByDocId(docId);
+    public void deleteDocument(String docId, Long userId) {
+        documentChunkMapper.deleteByDocIdAndUserId(docId, userId);
     }
 
     /**
-     * 获取去重后的已上传文档列表 (包含 docId, fileName, 总页数/切片数)
+     * 获取用户的文档列表（登录用户只看自己的，游客看游客的）
      */
-    public List<Map<String, Object>> getDocumentList() {
-        List<DocumentChunk> chunks = documentChunkMapper.selectList(null);
+    public List<Map<String, Object>> getDocumentList(Long userId) {
+        List<DocumentChunk> chunks;
+        if (userId != null) {
+            chunks = documentChunkMapper.selectByUserId(userId);
+        } else {
+            var qw = new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<DocumentChunk>();
+            qw.isNull("user_id");
+            chunks = documentChunkMapper.selectList(qw);
+        }
         // 按 docId 分组统计
         Map<String, List<DocumentChunk>> grouped = chunks.stream()
                 .collect(Collectors.groupingBy(DocumentChunk::getDocId));

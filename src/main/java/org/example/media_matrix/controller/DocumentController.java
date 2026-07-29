@@ -48,7 +48,7 @@ public class DocumentController {
             }
         }
 
-        String docId = documentService.processAndChunkDocument(file);
+        String docId = documentService.processAndChunkDocument(file, userId);
         return Result.success(docId);
     }
 
@@ -62,13 +62,16 @@ public class DocumentController {
     }
 
     @GetMapping("/list")
-    public Result<List<Map<String, Object>>> getList() {
-        return Result.success(documentService.getDocumentList());
+    public Result<List<Map<String, Object>>> getList(HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        return Result.success(documentService.getDocumentList(userId));
     }
 
     @DeleteMapping("/{docId}")
-    public Result<Boolean> delete(@PathVariable("docId") String docId) {
-        documentService.deleteDocument(docId);
+    public Result<Boolean> delete(@PathVariable("docId") String docId,
+                                   HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        documentService.deleteDocument(docId, userId);
         return Result.success(true);
     }
 }
