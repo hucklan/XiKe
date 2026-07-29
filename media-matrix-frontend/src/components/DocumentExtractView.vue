@@ -26,7 +26,7 @@
       </div>
       <div class="doc-tags">
         <span v-for="doc in docList" :key="doc.docId" class="doc-chip" :class="{ selected: selectedDocIds.includes(doc.docId) }" @click="toggleDoc(doc.docId)">
-          {{ doc.fileName }} <span class="chip-meta">{{ doc.chunkCount }}片 · {{ fmtChars(doc.totalChars) }}字</span>
+          {{ doc.fileName }}
           <span class="chip-del" @click.stop="handleDeleteDoc(doc.docId)" title="删除文档">×</span>
         </span>
       </div>
@@ -184,11 +184,6 @@ const handleInputConfirm = () => { const v = inputValue.value.trim(); if (v && !
 const resetFields = () => { fields.value = [...TEMPLATES.custom]; activeTemplate.value = 'custom' }
 const applyTemplate = (k) => { activeTemplate.value = k; fields.value = [...TEMPLATES[k]] }
 
-/* ---- 辅助 ---- */
-const fmtChars = (n) => {
-  if (!n && n !== 0) return '—'
-  return n >= 10000 ? (n / 10000).toFixed(1) + '万' : n >= 1000 ? (n / 1000).toFixed(0) + 'k' : String(n)
-}
 const selectedTotalChars = computed(() => {
   return selectedDocIds.value.reduce((sum, id) => {
     const doc = docList.value.find(d => d.docId === id)

@@ -40,12 +40,8 @@
       </div>
     </div>
 
-    <el-button type="primary" size="large" style="width:100%;margin-top:20px;"
-      :disabled="!selectedPlan" @click="handleRedeem">
-      🎁 使用兑换码激活 · ¥{{ fmtPrice(selectedPlan?.price) }}
-    </el-button>
-    <p style="text-align:center;font-size:12px;color:var(--text-muted);margin-top:8px;">
-      已有兑换码？在导航栏点击「兑换码」输入
+    <p style="text-align:center;font-size:12px;color:var(--text-muted);margin-top:20px;">
+      已有兑换码？在导航栏点击「兑换码」激活套餐
     </p>
   </el-dialog>
 </template>

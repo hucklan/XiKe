@@ -46,6 +46,14 @@ export function verifyCode(data) {
 export function getPlans() {
   return request({ url: '/subscription/plans', method: 'get' })
 }
+// ---- 密码重置 ----
+export function requestPasswordReset(data) {
+  return request({ url: '/auth/reset-password/request', method: 'post', data })
+}
+export function resetPassword(data) {
+  return request({ url: '/auth/reset-password', method: 'post', data })
+}
+
 // ---- 兑换码 ----
 export function redeemCode(code) {
   return request({ url: '/subscription/redeem', method: 'post', data: { code } })

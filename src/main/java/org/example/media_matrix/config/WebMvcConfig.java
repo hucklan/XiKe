@@ -21,6 +21,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/captcha",
                         "/api/auth/send-code",
                         "/api/auth/verify-code",
+                        "/api/auth/reset-password/request",
+                        "/api/auth/reset-password",
                         "/api/subscription/plans"
                 );
     }

@@ -12,4 +12,7 @@ public interface UserMapper extends BaseMapper<User> {
 
     @Select("SELECT * FROM tb_user WHERE email = #{email}")
     User selectByEmail(@Param("email") String email);
+
+    @Update("UPDATE tb_user SET password_hash = #{hash} WHERE email = #{email}")
+    int updatePasswordByEmail(@Param("email") String email, @Param("hash") String hash);
 }
